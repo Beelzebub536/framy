@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import app.framy.ui.MainActivity
@@ -25,6 +26,8 @@ class SmokeTest {
     @Test fun launchAndOpenEveryScreen() {
         rule.onNodeWithText("Settings").assertExists() // fresh install opens on Settings
         rule.onNodeWithText("Save token").assertExists()
+        for (t in listOf("Load images automatically", "Notification sounds", "Sender first")) rule.onNodeWithText(t).performScrollTo().assertExists()
+        rule.onNodeWithText("Subject first").performScrollTo().performClick()
         pressBack()
         rule.onAllNodesWithText("Canvas")[0].assertExists()
         rule.onNodeWithText("Courses").performClick()
