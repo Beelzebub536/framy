@@ -53,6 +53,7 @@ import app.framy.Prefs
 import app.framy.R
 import app.framy.Store
 import app.framy.canvas.CanvasLogic
+import app.framy.mail.Logos
 import app.framy.mail.MailLogic
 import app.framy.mail.MailBody
 import app.framy.mail.MailService
@@ -93,7 +94,7 @@ fun MailScreen(state: MailState, canvasUnread: Int, onOpen: (MailItem) -> Unit, 
                     val visible = MailLogic.visible(state.items, state.hidden)
                     if (visible.isEmpty()) item { EmptyState(if (state.live) "No email yet. New mail shows up here within seconds." else "Connecting to Gmail…") }
                     dayGroups(visible, { it.date }, { it.uid }) { m ->
-                        TwoLineRow({ Avatar(m.fromName.take(1).uppercase(), m.fromAddr.hashCode().toLong()) }, m.fromName,
+                        TwoLineRow({ Avatar(m.fromName.take(1).uppercase(), m.fromAddr.hashCode().toLong(), Logos.domainFor(m.fromAddr)) }, m.fromName,
                             "${m.subject} · ${m.snippet}", shortTime(m.date), !m.read, { onOpen(m) }, onLongClick = { sheetFor = m })
                     }
                 }

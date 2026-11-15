@@ -1,5 +1,7 @@
 package app.framy.ui
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -38,12 +40,16 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +63,7 @@ import app.framy.PlannerItem
 import app.framy.R
 import app.framy.Secrets
 import app.framy.Tick
+import app.framy.mail.Logos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -100,13 +107,22 @@ fun BottomTabs(current: String, canvasUnread: Int, onTab: (String) -> Unit) {
     }
 }
 
-/** 40dp circle with a short label, coloured by course. */
+/** 40dp circle with a short label, coloured by course; a company logo instead when [logoDomain] has one. */
 @Composable
-fun Avatar(label: String, courseId: Long?) {
-    val (bg, fg) = courseId?.let { LocalCourseColor.current(it) }
-        ?: (MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer)
-    Box(Modifier.size(40.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
-        Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+fun Avatar(label: String, courseId: Long?, logoDomain: String? = null) {
+    val ctx = LocalContext.current
+    val logo by produceState<ImageBitmap?>(null, logoDomain) {
+        value = logoDomain?.let { d -> withContext(Dispatchers.IO) { Logos.fetch(ctx.filesDir, d)?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } } }
+    }
+    val l = logo
+    if (l != null) Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).padding(6.dp)) {
+        Image(l, contentDescription = null, Modifier.fillMaxSize())
+    } else {
+        val (bg, fg) = courseId?.let { LocalCourseColor.current(it) }
+            ?: (MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer)
+        Box(Modifier.size(40.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+            Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
 

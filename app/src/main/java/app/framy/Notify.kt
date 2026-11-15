@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import app.framy.canvas.CanvasLogic
 import app.framy.canvas.capped
+import app.framy.mail.Logos
 import app.framy.ui.MainActivity
 
 object Notify {
@@ -34,9 +35,10 @@ object Notify {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun post(ctx: Context, id: Int, channel: String, title: String, text: String, target: String) {
+    private fun post(ctx: Context, id: Int, channel: String, title: String, text: String, target: String, largeIcon: java.io.File? = null) {
         val n = Notification.Builder(ctx, channel).setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
+            .apply { largeIcon?.let { setLargeIcon(android.graphics.drawable.Icon.createWithFilePath(it.path)) } }
             .setContentIntent(open(ctx, target)).setAutoCancel(true).build()
         try { ctx.getSystemService(NotificationManager::class.java).notify(id, n) } catch (e: SecurityException) { /* notifications denied */ }
     }
@@ -53,7 +55,10 @@ object Notify {
 
     fun mail(ctx: Context, items: List<MailItem>) {
         val (shown, more) = capped(items)
-        shown.forEach { post(ctx, "mail:${it.uid}".hashCode(), "mail", it.fromName, "${it.subject}\n${it.snippet}", "mail:${it.uid}") }
+        shown.forEach {
+            val logo = Logos.domainFor(it.fromAddr)?.let { d -> Logos.cached(ctx.filesDir, d) } // never fetch here
+            post(ctx, "mail:${it.uid}".hashCode(), "mail", it.fromName, "${it.subject}\n${it.snippet}", "mail:${it.uid}", logo)
+        }
         if (more > 0) post(ctx, SUMMARY_MAIL, "mail", "$more more emails", "Open Framy to see them all.", "tab:mail")
     }
 
