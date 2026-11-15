@@ -34,4 +34,10 @@ class HtmlCleanTest {
         assertTrue(HtmlClean.isTracker("open.sendgrid.net")); assertTrue(HtmlClean.isTracker("mandrillapp.com"))
         assertFalse(HtmlClean.isTracker("chess.com"))
     }
+
+    @Test fun removesUnclosedObject() = assertEquals("<p>x</p>", HtmlClean.clean("<p>x</p><object data='https://evil.example/page'>").trim())
+
+    @Test(timeout = 2000) fun manyUnclosedTagsStayFast() {
+        HtmlClean.clean("<form>x".repeat(20_000) + "<img src=a.png>".repeat(2_000))
+    }
 }

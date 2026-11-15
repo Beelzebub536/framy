@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
@@ -19,7 +20,7 @@ import app.framy.mail.HtmlClean
 @SuppressLint("SetJavaScriptEnabled") // explicitly set to false below
 @Composable
 fun EmailView(html: String, loadImages: Boolean) {
-    val clean = HtmlClean.clean(html)
+    val clean = remember(html) { HtmlClean.clean(html) }
     AndroidView(
         factory = { ctx ->
             WebView(ctx).apply {
@@ -27,10 +28,13 @@ fun EmailView(html: String, loadImages: Boolean) {
                 settings.javaScriptEnabled = false
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
+                settings.useWideViewPort = true // fit wide newsletters to the screen, like Gmail
+                settings.loadWithOverviewMode = true
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                         val url = request.url
-                        if (url.scheme?.lowercase() in setOf("http", "https", "mailto")) openExternally(view.context, url.toString())
+                        // only a real tap may leave the app; a page that redirects itself goes nowhere
+                        if (request.hasGesture() && url.scheme?.lowercase() in setOf("http", "https", "mailto")) openExternally(view.context, url.toString())
                         return true // the WebView itself never navigates
                     }
                 }

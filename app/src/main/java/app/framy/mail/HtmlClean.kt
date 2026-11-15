@@ -5,8 +5,8 @@ package app.framy.mail
  * shortcut: regex, not an HTML parser; a sender who hides a tracker in a normal-sized image still gets through, same as in Gmail.
  */
 object HtmlClean {
-    private val PAIRED = Regex("(?is)<(script|iframe|object|form)\\b[^>]*>.*?</\\1\\s*>")
-    private val VOID = Regex("(?is)<(?:embed|link|input|iframe|script)\\b[^>]*>")
+    private val PAIRED = listOf("script", "iframe", "object", "form").associateWith { Regex("(?is)<$it\\b[^>]*>.*?</$it\\s*>") }
+    private val VOID = Regex("(?is)</?(?:embed|link|input|iframe|script|object|form)\\b[^>]*>")
     private val REFRESH = Regex("(?is)<meta\\b[^>]*http-equiv\\s*=\\s*[\"']?refresh[^>]*>")
     private val EVENTS = Regex("(?i)\\s+on\\w+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)")
     private val IMG = Regex("(?is)<img\\b[^>]*>")
@@ -19,12 +19,17 @@ object HtmlClean {
 
     fun isTracker(host: String): Boolean = host.lowercase().let { h -> TRACKERS.any { h == it || h.endsWith(".$it") } }
 
-    fun clean(html: String): String = html
-        .replace(PAIRED, "").replace(VOID, "").replace(REFRESH, "").replace(EVENTS, "")
-        .replace(IMG) { if (isPixel(it.value)) "" else it.value }
+    fun clean(html: String): String {
+        val lower = html.lowercase()
+        // only pair-match tags that are actually closed somewhere: unclosed ones would make the lazy match rescan to the end each time
+        val paired = PAIRED.entries.fold(html) { s, (tag, re) -> if ("</$tag" in lower) s.replace(re, "") else s }
+        return paired.replace(VOID, "").replace(REFRESH, "").replace(EVENTS, "")
+            .replace(IMG) { if (isPixel(it.value)) "" else it.value }
+    }
 
-    private fun attr(tag: String, name: String): String? =
-        Regex("(?is)\\s$name\\s*=\\s*(\"([^\"]*)\"|'([^']*)'|([^\\s>]+))").find(tag)?.groupValues?.drop(2)?.firstOrNull { it.isNotEmpty() }
+    private val ATTRS = listOf("width", "height", "style", "src").associateWith { Regex("(?is)\\s$it\\s*=\\s*(\"([^\"]*)\"|'([^']*)'|([^\\s>]+))") }
+
+    private fun attr(tag: String, name: String): String? = ATTRS.getValue(name).find(tag)?.groupValues?.drop(2)?.firstOrNull { it.isNotEmpty() }
 
     private fun tiny(v: String?): Boolean = v?.let { Regex("^\\s*(\\d+)").find(it)?.groupValues?.get(1)?.toIntOrNull() }?.let { it <= 2 } ?: false
 

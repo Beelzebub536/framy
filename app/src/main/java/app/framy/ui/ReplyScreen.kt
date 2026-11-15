@@ -45,10 +45,15 @@ fun ReplyScreen(item: MailItem, onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
 
-    LaunchedEffect(item.uid) { orig = withContext(Dispatchers.IO) { runCatching { MailService.fetchBody(item.uid) }.getOrNull() } }
+    var loaded by remember(item.uid) { mutableStateOf(false) }
+    // Send waits for the original's headers, or the reply could miss Reply-To and threading
+    LaunchedEffect(item.uid) {
+        try { orig = withContext(Dispatchers.IO) { runCatching { MailService.fetchBody(item.uid) }.getOrNull() } } finally { loaded = true }
+    }
     val to = ReplyLogic.recipient(orig?.replyTo, item.fromAddr)
-    val quoted = ReplyLogic.quote(item.fromName, item.date,
-        orig?.plain?.takeIf { it.isNotBlank() } ?: orig?.html?.let(CanvasLogic::stripHtml) ?: item.snippet)
+    val quoted = remember(orig) {
+        ReplyLogic.quote(item.fromName, item.date, orig?.plain?.takeIf { it.isNotBlank() } ?: orig?.html?.let(CanvasLogic::stripHtml) ?: item.snippet)
+    }
     val leave = { if (message.isBlank()) onBack() else confirmDiscard = true }
     BackHandler(onBack = leave)
 
@@ -58,7 +63,7 @@ fun ReplyScreen(item: MailItem, onBack: () -> Unit) {
         OutlinedTextField(message, { message = it }, Modifier.fillMaxWidth().imePadding(), label = { Text("Message") }, minLines = 6)
         TextButton(onClick = { showQuote = !showQuote }) { Text(if (showQuote) "Hide quoted text" else "Show quoted text") }
         if (showQuote) Text(quoted, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(enabled = message.isNotBlank() && !sending, onClick = {
+        Button(enabled = loaded && message.isNotBlank() && !sending, onClick = {
             if (ctx.getSystemService(ConnectivityManager::class.java).activeNetwork == null) { error = "You're offline. Your reply is still here."; return@Button }
             scope.launch {
                 sending = true; error = null
@@ -73,7 +78,7 @@ fun ReplyScreen(item: MailItem, onBack: () -> Unit) {
                     error = if (it is AuthenticationFailedException) "Gmail didn't accept the app password for sending" else "Couldn't send. Check your connection."
                 } ?: run { Toast.makeText(ctx, "Sent", Toast.LENGTH_SHORT).show(); onBack() }
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text(if (sending) "Sending…" else "Send") }
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (sending) "Sending…" else if (!loaded) "Loading…" else "Send") }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp) }
     }
 

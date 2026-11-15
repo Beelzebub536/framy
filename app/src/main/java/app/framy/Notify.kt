@@ -58,7 +58,7 @@ object Notify {
         val n = Notification.Builder(ctx, channel).setSmallIcon(R.drawable.ic_notify)
             .apply { action?.let { addAction(it) } }
             .setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
-            .apply { largeIcon?.let { setLargeIcon(android.graphics.drawable.Icon.createWithFilePath(it.path)) } }
+            .apply { largeIcon?.let { android.graphics.BitmapFactory.decodeFile(it.path) }?.let { setLargeIcon(it) } } // the system UI can't read our private files
             .setContentIntent(open(ctx, target)).setAutoCancel(true).build()
         try { ctx.getSystemService(NotificationManager::class.java).notify(id, n) } catch (e: SecurityException) { /* notifications denied */ }
     }

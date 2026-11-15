@@ -164,7 +164,7 @@ fun MailDetail(item: MailItem, onReply: () -> Unit, onBack: () -> Unit) {
                 }
                 EmailView(b.html, images)
             }
-            b?.plain != null -> RichText(b.plain)
+            b?.plain != null -> RichText(b.plain, html = false) // "Name <a@b.com> wrote:" is not HTML
             b != null -> Text(item.snippet)
             failed -> { Text(item.snippet); Text("Couldn't load the full email. Check your connection.", color = MaterialTheme.colorScheme.error, fontSize = 14.sp) }
             else -> LinearProgressIndicator(Modifier.fillMaxWidth())

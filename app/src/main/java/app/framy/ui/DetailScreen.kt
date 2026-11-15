@@ -64,14 +64,14 @@ private val TAG = Regex("<[a-zA-Z][^>]*>")
 
 /** Renders HTML (or plain text) with tappable links. No ImageGetter: remote images are never loaded. */
 @Composable
-fun RichText(body: String) {
+fun RichText(body: String, html: Boolean = TAG.containsMatchIn(body)) {
     val color = MaterialTheme.colorScheme.onSurface.toArgb()
     val link = MaterialTheme.colorScheme.primary.toArgb()
     AndroidView(
         factory = { TextView(it).apply { movementMethod = LinkMovementMethod.getInstance(); textSize = 16f; setLineSpacing(0f, 1.25f) } },
         update = {
             it.setTextColor(color); it.setLinkTextColor(link)
-            it.text = if (TAG.containsMatchIn(body)) shortLinks(SpannableStringBuilder(HtmlCompat.fromHtml(body, HtmlCompat.FROM_HTML_MODE_COMPACT).trim()))
+            it.text = if (html) shortLinks(SpannableStringBuilder(HtmlCompat.fromHtml(body, HtmlCompat.FROM_HTML_MODE_COMPACT).trim()))
             else linkify(body)
         },
         modifier = Modifier.fillMaxWidth(),
