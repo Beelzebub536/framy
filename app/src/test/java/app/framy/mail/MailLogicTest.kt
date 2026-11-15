@@ -16,10 +16,16 @@ class MailLogicTest {
     }
 
     @Test fun htmlOnlySnippet() = assertEquals("Hi there", MailLogic.snippet(null, "<p>Hi&nbsp;<b>there</b></p>"))
-    @Test fun plainSnippetPreferredAndCut() = assertEquals("a".repeat(120), MailLogic.snippet("a".repeat(300), "<p>x</p>"))
+    @Test fun plainSnippetPreferredAndCut() = assertEquals("a".repeat(200), MailLogic.snippet("a".repeat(300), "<p>x</p>"))
     @Test fun senderFallsBackToAddress() {
         assertEquals("a@b.c", MailLogic.sender(null, "a@b.c"))
         assertEquals("a@b.c", MailLogic.sender("  ", "a@b.c"))
         assertEquals("Registrar", MailLogic.sender("Registrar", "a@b.c"))
+    }
+
+    @Test fun snippetIsLongerAndLinksShort() {
+        val s = MailLogic.snippet("Hi " + "x".repeat(300) + " https://www.chess.com/a?b=c", null)
+        assertEquals(200, s.length)
+        assertEquals("Go to chess.com/…", MailLogic.snippet("Go to https://www.chess.com/play?x=1", null))
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -146,6 +148,21 @@ fun SettingsScreen(onBack: () -> Unit) {
             Text("Tap one to show their mail again.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             mail.hidden.sorted().forEach { a ->
                 Text(a, Modifier.fillMaxWidth().clickable { Store.updateMail { it.copy(hidden = it.hidden - a) } }.padding(vertical = 12.dp), fontSize = 16.sp)
+            }
+        }
+
+        Section("Images")
+        Row(Modifier.fillMaxWidth().clickable { Prefs.loadImages = !Prefs.loadImages }, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Load images automatically", fontSize = 16.sp)
+                Text("Tracking pixels are always removed.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(Prefs.loadImages, { Prefs.loadImages = it })
+        }
+        if (mail.imagesBlocked.isNotEmpty()) {
+            Text("Images blocked for. Tap one to allow again.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            mail.imagesBlocked.sorted().forEach { a ->
+                Text(a, Modifier.fillMaxWidth().clickable { Store.updateMail { it.copy(imagesBlocked = it.imagesBlocked - a) } }.padding(vertical = 12.dp), fontSize = 16.sp)
             }
         }
 

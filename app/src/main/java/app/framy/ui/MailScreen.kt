@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -31,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,10 +49,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import app.framy.MailItem
 import app.framy.MailState
+import app.framy.Prefs
 import app.framy.R
 import app.framy.Store
 import app.framy.canvas.CanvasLogic
 import app.framy.mail.MailLogic
+import app.framy.mail.MailBody
 import app.framy.mail.MailService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -107,6 +111,15 @@ fun MailScreen(state: MailState, canvasUnread: Int, onOpen: (MailItem) -> Unit, 
                     if (r == SnackbarResult.ActionPerformed) Store.updateMail { it.copy(hidden = it.hidden - m.fromAddr.lowercase()) }
                 }
             }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) { Text("Hide mail from ${m.fromAddr}", fontSize = 16.sp) }
+            TextButton(onClick = {
+                sheetFor = null
+                val a = m.fromAddr.lowercase()
+                Store.updateMail { it.copy(imagesBlocked = it.imagesBlocked + a) }
+                scope.launch {
+                    val r = snack.showSnackbar("Images blocked for ${m.fromAddr}", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    if (r == SnackbarResult.ActionPerformed) Store.updateMail { it.copy(imagesBlocked = it.imagesBlocked - a) }
+                }
+            }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) { Text("Block images from ${m.fromAddr}", fontSize = 16.sp) }
             Box(Modifier.size(24.dp))
         }
     }
@@ -114,25 +127,40 @@ fun MailScreen(state: MailState, canvasUnread: Int, onOpen: (MailItem) -> Unit, 
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun MailDetail(item: MailItem, onBack: () -> Unit) {
+fun MailDetail(item: MailItem, onReply: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var body by remember(item.uid) { mutableStateOf<String?>(null) }
-    var files by remember(item.uid) { mutableStateOf(emptyList<Pair<String, Long>>()) }
+    val mail by Store.mail.collectAsState()
+    var body by remember(item.uid) { mutableStateOf<MailBody?>(null) }
     var failed by remember(item.uid) { mutableStateOf(false) }
+    var showOnce by remember(item.uid) { mutableStateOf(false) }
+    val files = body?.attachments ?: emptyList()
+    val images = showOnce || (Prefs.loadImages && item.fromAddr.lowercase() !in mail.imagesBlocked)
 
     LaunchedEffect(item.uid) {
         if (!item.read) Store.updateMail { s -> s.copy(items = s.items.map { if (it.uid == item.uid) it.copy(read = true) else it }) }
         withContext(Dispatchers.IO) {
-            try { MailService.fetchBody(item.uid).let { body = it.first; files = it.second } } catch (e: Exception) { failed = true }
+            try { body = MailService.fetchBody(item.uid) } catch (e: Exception) { failed = true }
         }
     }
 
     DetailScaffold(item.fromName, onBack) {
         Text(item.subject, fontSize = 22.sp, fontWeight = FontWeight.Medium, lineHeight = 28.sp)
         Text("${item.fromAddr} · ${CanvasLogic.formatDue(item.date)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        val b = body
         when {
-            body != null -> RichText(body!!)
+            b?.html != null -> {
+                if (!images) Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 16.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Images are off for this email", Modifier.weight(1f), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    TextButton(onClick = { showOnce = true }) { Text("Show images") }
+                }
+                EmailView(b.html, images)
+            }
+            b?.plain != null -> RichText(b.plain)
+            b != null -> Text(item.snippet)
             failed -> { Text(item.snippet); Text("Couldn't load the full email. Check your connection.", color = MaterialTheme.colorScheme.error, fontSize = 14.sp) }
             else -> LinearProgressIndicator(Modifier.fillMaxWidth())
         }
@@ -153,5 +181,6 @@ fun MailDetail(item: MailItem, onBack: () -> Unit) {
                     leadingIcon = { Icon(painterResource(R.drawable.ic_file), null, Modifier.size(18.dp)) })
             }
         }
+        Button(onClick = onReply, Modifier.fillMaxWidth()) { Text("Reply") }
     }
 }

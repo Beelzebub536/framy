@@ -29,6 +29,11 @@ import javax.mail.internet.InternetAddress
 import javax.mail.internet.MimeMessage
 import javax.mail.internet.MimeUtility
 
+data class MailBody(
+    val html: String?, val plain: String?, val attachments: List<Pair<String, Long>>,
+    val messageId: String?, val references: String?, val replyTo: String?,
+)
+
 /** Holds ONE read-only IMAP IDLE connection to Gmail's INBOX so new mail notifies within seconds. */
 class MailService : Service() {
     companion object {
@@ -123,11 +128,14 @@ class MailService : Service() {
             } finally { s.close() }
         }
 
-        /** Body (plain text preferred, else HTML) + attachments (name, size) of one message. Own short connection. */
-        fun fetchBody(uid: Long): Pair<String, List<Pair<String, Long>>> = withInbox { f ->
-            val m = f.getMessageByUID(uid) ?: return@withInbox "" to emptyList()
+        /** Body parts, attachments (name, size) and reply headers of one message. Own short connection. */
+        fun fetchBody(uid: Long): MailBody = withInbox { f ->
+            val m = f.getMessageByUID(uid) ?: return@withInbox MailBody(null, null, emptyList(), null, null, null)
             val (plain, html) = textParts(m)
-            (plain ?: html ?: "") to attachments(m).map { (name, p) -> name to p.size.toLong() }
+            val from = (m.from?.firstOrNull() as? InternetAddress)?.address
+            val replyTo = (m.replyTo?.firstOrNull() as? InternetAddress)?.address?.takeIf { !it.equals(from, ignoreCase = true) }
+            MailBody(html, plain, attachments(m).map { (name, p) -> name to p.size.toLong() },
+                m.getHeader("Message-ID")?.firstOrNull(), m.getHeader("References")?.firstOrNull(), replyTo)
         }
 
         fun saveAttachment(uid: Long, name: String, dest: File) = withInbox { f ->

@@ -15,6 +15,7 @@ object Prefs {
         sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
         themeSeedState = sp.getString("themeSeed", null) ?: if (android.os.Build.VERSION.SDK_INT >= 31) "wallpaper" else "slate"
         modeState = sp.getString("mode", "system")!!
+        loadImagesState = sp.getBoolean("loadImages", true)
         if (!sp.contains("tag")) sp.edit().putString("tag", "%04x".format(Random.nextInt(0x10000))).apply()
     }
 
@@ -30,6 +31,13 @@ object Prefs {
     var mode: String
         get() = modeState
         set(v) { modeState = v; sp.edit().putString("mode", v).apply() }
+
+    private var loadImagesState by mutableStateOf(true)
+
+    /** Email images load automatically unless this is off (tracking pixels are always removed). */
+    var loadImages: Boolean
+        get() = loadImagesState
+        set(v) { loadImagesState = v; sp.edit().putBoolean("loadImages", v).apply() }
 
     var canvasBaseUrl: String
         get() = sp.getString("canvasBaseUrl", null) ?: "https://northsouth.instructure.com"

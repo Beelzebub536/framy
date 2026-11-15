@@ -52,7 +52,7 @@ object StoreJson {
             JSONObject().put("uid", it.uid).put("fromName", it.fromName).put("fromAddr", it.fromAddr).put("subject", it.subject)
                 .put("date", it.date).put("snippet", it.snippet).put("read", it.read)
         }))
-        .put("hidden", strings(s.hidden)).put("live", s.live).put("authRejected", s.authRejected)
+        .put("hidden", strings(s.hidden)).put("live", s.live).put("authRejected", s.authRejected).put("imagesBlocked", strings(s.imagesBlocked))
         .toString()
 
     fun mailFromJson(j: String): MailState = try {
@@ -63,7 +63,7 @@ object StoreJson {
                 MailItem(it.getLong("uid"), it.getString("fromName"), it.getString("fromAddr"), it.getString("subject"),
                     it.getLong("date"), it.getString("snippet"), it.optBoolean("read"))
             },
-            o.optJSONArray("hidden").strs(), o.optBoolean("live"), o.optBoolean("authRejected"),
+            o.optJSONArray("hidden").strs(), o.optBoolean("live"), o.optBoolean("authRejected"), o.optJSONArray("imagesBlocked").strs(),
         )
     } catch (e: Exception) { MailState() }
 }

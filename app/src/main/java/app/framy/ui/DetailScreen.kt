@@ -2,7 +2,10 @@ package app.framy.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.method.LinkMovementMethod
+import android.text.style.URLSpan
 import android.widget.TextView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.text.HtmlCompat
 import app.framy.CanvasItem
+import app.framy.Links
 import app.framy.PlannerItem
 import app.framy.R
 import app.framy.Store
@@ -67,11 +71,38 @@ fun RichText(body: String) {
         factory = { TextView(it).apply { movementMethod = LinkMovementMethod.getInstance(); textSize = 16f; setLineSpacing(0f, 1.25f) } },
         update = {
             it.setTextColor(color); it.setLinkTextColor(link)
-            if (TAG.containsMatchIn(body)) it.text = HtmlCompat.fromHtml(body, HtmlCompat.FROM_HTML_MODE_COMPACT).trim()
-            else { it.text = body; android.text.util.Linkify.addLinks(it, android.text.util.Linkify.WEB_URLS) }
+            it.text = if (TAG.containsMatchIn(body)) shortLinks(SpannableStringBuilder(HtmlCompat.fromHtml(body, HtmlCompat.FROM_HTML_MODE_COMPACT).trim()))
+            else linkify(body)
         },
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** Plain text: every URL becomes a short tappable label. */
+private fun linkify(text: String): CharSequence {
+    val out = SpannableStringBuilder(text)
+    for (m in Links.URL.findAll(text).toList().asReversed()) {
+        val label = Links.short(m.value)
+        out.replace(m.range.first, m.range.last + 1, label)
+        val url = if (m.value.startsWith("www.", ignoreCase = true)) "https://${m.value}" else m.value
+        out.setSpan(URLSpan(url), m.range.first, m.range.first + label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+    return out
+}
+
+/** HTML: links whose visible text is the raw URL get the short label instead. */
+private fun shortLinks(out: SpannableStringBuilder): CharSequence {
+    for (span in out.getSpans(0, out.length, URLSpan::class.java).sortedByDescending { out.getSpanStart(it) }) {
+        val start = out.getSpanStart(span); val end = out.getSpanEnd(span)
+        val shown = out.subSequence(start, end).toString()
+        if (shown.startsWith("http", ignoreCase = true) || shown.startsWith("www.", ignoreCase = true)) {
+            out.removeSpan(span)
+            val label = Links.short(span.url)
+            out.replace(start, end, label)
+            out.setSpan(URLSpan(span.url), start, start + label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+    return out
 }
 
 fun openExternally(ctx: android.content.Context, url: String) {

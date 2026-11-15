@@ -27,4 +27,5 @@ data class CanvasState(
 data class MailState(
     val uidValidity: Long = -1, val lastUid: Long = -1, val items: List<MailItem> = emptyList(),
     val hidden: Set<String> = emptySet(), val live: Boolean = false, val authRejected: Boolean = false,
+    val imagesBlocked: Set<String> = emptySet(),
 )

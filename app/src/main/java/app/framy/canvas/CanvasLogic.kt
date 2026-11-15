@@ -2,6 +2,7 @@ package app.framy.canvas
 
 import app.framy.CanvasItem
 import app.framy.Course
+import app.framy.Links
 import app.framy.PlannerItem
 import org.json.JSONArray
 import org.json.JSONObject
@@ -48,7 +49,7 @@ object CanvasLogic {
         CanvasItem(
             id = it.get("id").toString(), type = type, title = it.str("title") ?: type,
             courseId = it.lng("course_id"), createdAt = parseIso(created), htmlUrl = it.str("html_url") ?: "",
-            preview = stripHtml(it.str("message") ?: "").take(140),
+            preview = Links.shortenAll(stripHtml(it.str("message") ?: "")).take(140),
         )
     }
 

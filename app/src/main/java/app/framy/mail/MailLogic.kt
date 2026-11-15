@@ -1,5 +1,6 @@
 package app.framy.mail
 
+import app.framy.Links
 import app.framy.MailItem
 import app.framy.canvas.CanvasLogic
 
@@ -20,7 +21,7 @@ object MailLogic {
     }
 
     fun snippet(plain: String?, html: String?): String =
-        (plain?.takeIf { it.isNotBlank() }?.replace(Regex("\\s+"), " ")?.trim() ?: CanvasLogic.stripHtml(html ?: "")).take(120)
+        Links.shortenAll(plain?.takeIf { it.isNotBlank() }?.replace(Regex("\\s+"), " ")?.trim() ?: CanvasLogic.stripHtml(html ?: "")).take(200)
 
     fun sender(personal: String?, address: String): String = personal?.takeIf { it.isNotBlank() }?.trim() ?: address
 }

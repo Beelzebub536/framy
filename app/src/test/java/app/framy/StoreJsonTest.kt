@@ -13,7 +13,7 @@ class StoreJsonTest {
         downloaded = setOf(42L), firstRunDone = true, tokenRejected = true,
     )
     private val mail = MailState(7, 3000, listOf(MailItem(3000, "Registrar", "reg@nsu.example", "Advising", 4000, "Opens Monday", true)),
-        setOf("promo@shop.example"), live = true, authRejected = true)
+        setOf("promo@shop.example"), live = true, authRejected = true, imagesBlocked = setOf("a@b.com"))
 
     @Test fun roundTrip() {
         assertEquals(canvas, StoreJson.canvasFromJson(StoreJson.canvasToJson(canvas)))
@@ -24,4 +24,7 @@ class StoreJsonTest {
         assertEquals(CanvasState(), StoreJson.canvasFromJson("{oops"))
         assertEquals(MailState(), StoreJson.mailFromJson(""))
     }
+
+    @Test fun oldMailJsonHasNoBlockedImages() =
+        assertEquals(emptySet<String>(), StoreJson.mailFromJson("""{"uidValidity":1,"lastUid":2,"items":[],"hidden":[]}""").imagesBlocked)
 }

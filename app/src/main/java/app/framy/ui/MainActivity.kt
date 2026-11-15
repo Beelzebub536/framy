@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
                 top.startsWith("course:") -> canvas.courses.firstOrNull { it.id.toString() == top.removePrefix("course:") }
                     ?.let { CourseScreen(it, onBack = ::pop) } ?: pop()
                 top.startsWith("mail:") -> mail.items.firstOrNull { it.uid.toString() == top.removePrefix("mail:") }
-                    ?.let { MailDetail(it, onBack = ::pop) } ?: pop()
+                    ?.let { MailDetail(it, onReply = { push("reply:${it.uid}") }, onBack = ::pop) } ?: pop()
                 top == "chat" -> ChatScreen(onBack = ::pop)
                 top == "settings" -> SettingsScreen(onBack = ::pop)
                 else -> tab("tab:canvas")
