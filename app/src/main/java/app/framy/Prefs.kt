@@ -16,6 +16,7 @@ object Prefs {
         themeSeedState = sp.getString("themeSeed", null) ?: if (android.os.Build.VERSION.SDK_INT >= 31) "wallpaper" else "slate"
         modeState = sp.getString("mode", "system")!!
         loadImagesState = sp.getBoolean("loadImages", true)
+        mailLayoutState = sp.getString("mailLayout", "sender")!!
         if (!sp.contains("tag")) sp.edit().putString("tag", "%04x".format(Random.nextInt(0x10000))).apply()
     }
 
@@ -31,6 +32,13 @@ object Prefs {
     var mode: String
         get() = modeState
         set(v) { modeState = v; sp.edit().putString("mode", v).apply() }
+
+    private var mailLayoutState by mutableStateOf("sender")
+
+    /** "sender" (name as headline) | "subject" (subject as headline, two lines of body). */
+    var mailLayout: String
+        get() = mailLayoutState
+        set(v) { mailLayoutState = v; sp.edit().putString("mailLayout", v).apply() }
 
     private var loadImagesState by mutableStateOf(true)
 

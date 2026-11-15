@@ -191,6 +191,12 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
         }
+        Text("Mail list", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf("sender" to "Sender first", "subject" to "Subject first").forEachIndexed { i, (key, label) ->
+                SegmentedButton(Prefs.mailLayout == key, { Prefs.mailLayout = key }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+            }
+        }
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEachIndexed { i, (key, label) ->
                 SegmentedButton(Prefs.mode == key, { Prefs.mode = key }, SegmentedButtonDefaults.itemShape(i, 3)) { Text(label) }

@@ -4,6 +4,9 @@ import android.content.Intent
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,8 +97,9 @@ fun MailScreen(state: MailState, canvasUnread: Int, onOpen: (MailItem) -> Unit, 
                     val visible = MailLogic.visible(state.items, state.hidden)
                     if (visible.isEmpty()) item { EmptyState(if (state.live) "No email yet. New mail shows up here within seconds." else "Connecting to Gmail…") }
                     dayGroups(visible, { it.date }, { it.uid }) { m ->
-                        TwoLineRow({ Avatar(m.fromName.take(1).uppercase(), m.fromAddr.hashCode().toLong(), Logos.domainFor(m.fromAddr)) }, m.fromName,
-                            "${m.subject} · ${m.snippet}", shortTime(m.date), !m.read, { onOpen(m) }, onLongClick = { sheetFor = m })
+                        val avatar = @Composable { Avatar(m.fromName.take(1).uppercase(), m.fromAddr.hashCode().toLong(), Logos.domainFor(m.fromAddr)) }
+                        if (Prefs.mailLayout == "subject") SubjectRow(avatar, m, { onOpen(m) }, { sheetFor = m })
+                        else TwoLineRow(avatar, m.fromName, "${m.subject} · ${m.snippet}", shortTime(m.date), !m.read, { onOpen(m) }, onLongClick = { sheetFor = m })
                     }
                 }
             }
@@ -183,5 +187,29 @@ fun MailDetail(item: MailItem, onReply: () -> Unit, onBack: () -> Unit) {
             }
         }
         Button(onClick = onReply, Modifier.fillMaxWidth()) { Text("Reply") }
+    }
+}
+
+/** Subject-first row: small sender line, the subject as headline, then two lines of the email. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun SubjectRow(avatar: @Composable () -> Unit, m: MailItem, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val sub = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 96.dp).combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        avatar()
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(m.fromName, Modifier.weight(1f), fontSize = 12.sp, color = sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(shortTime(m.date), fontSize = 11.sp, color = sub, fontWeight = FontWeight.Medium)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(m.subject, Modifier.weight(1f), fontSize = 16.sp, lineHeight = 22.sp, fontWeight = if (!m.read) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!m.read) Box(Modifier.padding(start = 8.dp).size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+            }
+            Text(m.snippet, fontSize = 14.sp, lineHeight = 20.sp, color = sub, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
