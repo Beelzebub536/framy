@@ -11,6 +11,7 @@ class StoreJsonTest {
         planner = listOf(PlannerItem("assignment:5", "Lab 6", 1, 3000, false, "https://x/a/5")),
         seen = setOf("7", "8"), remindersSent = setOf("assignment:5:24h"), done = setOf("quiz:2"),
         downloaded = setOf(42L), firstRunDone = true, tokenRejected = true,
+        tokenExpiresAt = 5000L, tokenNeverExpires = true, tokenExpiryLooked = true, tokenReminded = true,
     )
     private val mail = MailState(7, 3000, listOf(MailItem(3000, "Registrar", "reg@nsu.example", "Advising", 4000, "Opens Monday", true)),
         setOf("promo@shop.example"), live = true, authRejected = true, imagesBlocked = setOf("a@b.com"))
@@ -27,4 +28,9 @@ class StoreJsonTest {
 
     @Test fun oldMailJsonHasNoBlockedImages() =
         assertEquals(emptySet<String>(), StoreJson.mailFromJson("""{"uidValidity":1,"lastUid":2,"items":[],"hidden":[]}""").imagesBlocked)
+
+    @Test fun oldCanvasJsonHasNoTokenExpiry() {
+        val s = StoreJson.canvasFromJson("""{"courses":[],"items":[],"planner":[]}""")
+        assertEquals(CanvasState(), s)
+    }
 }

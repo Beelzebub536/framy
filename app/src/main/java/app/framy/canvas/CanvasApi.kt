@@ -21,6 +21,12 @@ sealed interface Fail {
 
 class CanvasException(val fail: Fail) : Exception(fail.toString())
 
+sealed interface TokenExpiry {
+    data class At(val ms: Long) : TokenExpiry
+    data object Never : TokenExpiry
+    data object Unknown : TokenExpiry
+}
+
 /** Only 401/403 on the user's own endpoints mean the token is dead; elsewhere it means "hidden by faculty". */
 fun classify(code: Int, path: String): Fail? = when {
     code in 200..299 -> null
@@ -97,6 +103,15 @@ object CanvasApi {
 
     fun topic(courseId: Long, topicId: Long): JSONObject = JSONObject(get("${base()}/api/v1/courses/$courseId/discussion_topics/$topicId").body)
     fun conversation(id: Long): JSONObject = JSONObject(get("${base()}/api/v1/conversations/$id?auto_mark_as_read=false").body)
+
+    /** Read-only. Never throws and never marks the token rejected: a denied lookup just means "ask the user". */
+    fun tokenExpiry(): TokenExpiry = try {
+        val token = token()
+        when (val r = CanvasLogic.parseTokenExpiry(get("${base()}/api/v1/users/self/user_generated_tokens?per_page=100").body, token)) {
+            null -> TokenExpiry.Unknown
+            else -> r.second?.let { TokenExpiry.At(it) } ?: TokenExpiry.Never
+        }
+    } catch (e: Exception) { TokenExpiry.Unknown }
 
     /** True if this base URL + token can read /users/self. */
     fun validate(baseUrl: String, token: String): Boolean = try {

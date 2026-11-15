@@ -18,6 +18,7 @@ object Notify {
     const val PROBLEM_CANVAS = 1
     const val PROBLEM_MAIL = 2
     const val RUNNING = 3
+    private const val TOKEN_EXPIRING = 6
     private const val SUMMARY_CANVAS = 4
     private const val SUMMARY_MAIL = 5
     const val MAIL = "mail_v2"
@@ -53,8 +54,9 @@ object Notify {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun post(ctx: Context, id: Int, channel: String, title: String, text: String, target: String, largeIcon: java.io.File? = null) {
+    private fun post(ctx: Context, id: Int, channel: String, title: String, text: String, target: String, largeIcon: java.io.File? = null, action: Notification.Action? = null) {
         val n = Notification.Builder(ctx, channel).setSmallIcon(R.drawable.ic_notify)
+            .apply { action?.let { addAction(it) } }
             .setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
             .apply { largeIcon?.let { setLargeIcon(android.graphics.drawable.Icon.createWithFilePath(it.path)) } }
             .setContentIntent(open(ctx, target)).setAutoCancel(true).build()
@@ -89,7 +91,18 @@ object Notify {
             listOfNotNull(course, "$lead (${CanvasLogic.formatDue(item.dueAt)})").joinToString(" · "), "planner:${item.key}")
     }
 
-    fun problem(ctx: Context, id: Int, text: String) = post(ctx, id, "problems", "Framy needs attention", text, "settings")
+    fun problem(ctx: Context, id: Int, text: String) =
+        post(ctx, id, "problems", "Framy needs attention", text, "settings", action = if (id == PROBLEM_CANVAS) newTokenAction(ctx) else null)
+
+    fun tokenExpiring(ctx: Context) = post(ctx, TOKEN_EXPIRING, TOKEN, "Your Canvas token expires tomorrow",
+        "Get a new one so Framy keeps checking Canvas.", "settings", action = newTokenAction(ctx))
+
+    /** Opens the Canvas page where a new token is made. */
+    private fun newTokenAction(ctx: Context): Notification.Action {
+        val page = Intent(Intent.ACTION_VIEW, Uri.parse(Prefs.canvasBaseUrl + "/profile/settings")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pi = PendingIntent.getActivity(ctx, 8, page, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return Notification.Action.Builder(null, "Get a new token", pi).build()
+    }
 
     fun runningNotification(ctx: Context): Notification {
         val hide = PendingIntent.getActivity(ctx, 7, channelSettings(ctx, RUNNING_CHANNEL), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

@@ -28,4 +28,8 @@ class CanvasApiTest {
         assertEquals(false, sameHost("http://northsouth.instructure.com/api/v1/files/5", base))
         assertEquals(false, sameHost("not a url", base))
     }
+
+    // Why CanvasApi.tokenExpiry() must catch failures itself: a "not allowed to list tokens" 401 would otherwise look like a dead token.
+    @Test fun tokenListingDenialClassifiesAsRejected() =
+        assertEquals(Fail.TokenRejected, classify(401, "/api/v1/users/self/user_generated_tokens"))
 }

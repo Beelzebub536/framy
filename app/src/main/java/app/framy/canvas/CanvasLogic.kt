@@ -72,6 +72,21 @@ object CanvasLogic {
         if (firstRun) emptyList()
         else fetched.filter { it.id !in seen && (it.courseId == null || it.courseId in activeCourseIds) }
 
+    /** True once, inside the last 24 h before the token expires. */
+    fun tokenReminderDue(expiresAt: Long?, reminded: Boolean, now: Long): Boolean =
+        expiresAt != null && !reminded && expiresAt - now in 1..(24 * H)
+
+    /**
+     * From /users/self/user_generated_tokens: (true, expiry or null if it never expires) for the token in use, or null if not found.
+     * shortcut: matches by token_hint as a prefix or suffix of the token; check against a live Canvas if lookups keep failing.
+     */
+    fun parseTokenExpiry(json: String, token: String): Pair<Boolean, Long?>? = try {
+        JSONArray(json).objects().firstOrNull {
+            val hint = it.str("token_hint") ?: return@firstOrNull false
+            hint.length >= 4 && (token.startsWith(hint) || token.endsWith(hint.substringAfter('~')))
+        }?.let { true to it.str("expires_at")?.let(::parseIso) }
+    } catch (e: Exception) { null }
+
     /** Nearest threshold only: within 3 h fires "3h" (and suppresses "24h"); within 24 h fires "24h". */
     fun dueReminders(items: List<PlannerItem>, sent: Set<String>, done: Set<String>, now: Long): List<Pair<PlannerItem, String>> =
         items.mapNotNull {

@@ -12,6 +12,7 @@ import app.framy.canvas.CanvasApi
 import app.framy.canvas.CanvasException
 import app.framy.canvas.CanvasLogic
 import app.framy.canvas.Fail
+import app.framy.canvas.TokenExpiry
 import app.framy.mail.MailService
 
 /** The ~10-minute heartbeat: renews mail IDLE, polls Canvas, fires reminders. */
@@ -56,11 +57,29 @@ object Tick {
             }
             Notify.canvas(ctx, fresh)
             reminders.forEach { (item, which) -> Notify.reminder(ctx, item, which) }
+            if (!Store.canvas.value.tokenExpiryLooked) lookUpTokenExpiry() // once; covers tokens saved before v0.2
+            val c = Store.canvas.value
+            if (CanvasLogic.tokenReminderDue(c.tokenExpiresAt, c.tokenReminded, now)) {
+                Notify.tokenExpiring(ctx)
+                Store.updateCanvas { it.copy(tokenReminded = true) }
+            }
         } catch (e: CanvasException) {
             if (e.fail is Fail.TokenRejected) {
                 Store.updateCanvas { it.copy(tokenRejected = true) }
                 Notify.problem(ctx, Notify.PROBLEM_CANVAS, "Canvas token rejected. Paste a new one in Settings.")
             } else Log.w("Framy", "canvas: ${e.fail}")
+        }
+    }
+}
+
+/** Blocking. Asks Canvas when the saved token expires and records the answer (or that Canvas wouldn't say). */
+fun lookUpTokenExpiry() {
+    val e = CanvasApi.tokenExpiry()
+    Store.updateCanvas {
+        when (e) {
+            is TokenExpiry.At -> it.copy(tokenExpiresAt = e.ms, tokenNeverExpires = false, tokenExpiryLooked = true)
+            TokenExpiry.Never -> it.copy(tokenExpiresAt = null, tokenNeverExpires = true, tokenExpiryLooked = true)
+            TokenExpiry.Unknown -> it.copy(tokenExpiryLooked = true)
         }
     }
 }

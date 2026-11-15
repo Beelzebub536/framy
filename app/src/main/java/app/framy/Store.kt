@@ -25,6 +25,8 @@ object StoreJson {
         }))
         .put("seen", strings(s.seen)).put("remindersSent", strings(s.remindersSent)).put("done", strings(s.done))
         .put("downloaded", JSONArray(s.downloaded.toList())).put("firstRunDone", s.firstRunDone).put("tokenRejected", s.tokenRejected)
+        .put("tokenExpiresAt", s.tokenExpiresAt ?: JSONObject.NULL).put("tokenNeverExpires", s.tokenNeverExpires)
+        .put("tokenExpiryLooked", s.tokenExpiryLooked).put("tokenReminded", s.tokenReminded)
         .toString()
 
     fun canvasFromJson(j: String): CanvasState = try {
@@ -43,6 +45,8 @@ object StoreJson {
             done = o.optJSONArray("done").strs(),
             downloaded = o.optJSONArray("downloaded")?.let { a -> (0 until a.length()).map { a.getLong(it) }.toSet() } ?: emptySet(),
             firstRunDone = o.optBoolean("firstRunDone"), tokenRejected = o.optBoolean("tokenRejected"),
+            tokenExpiresAt = o.longOrNull("tokenExpiresAt"), tokenNeverExpires = o.optBoolean("tokenNeverExpires"),
+            tokenExpiryLooked = o.optBoolean("tokenExpiryLooked"), tokenReminded = o.optBoolean("tokenReminded"),
         )
     } catch (e: Exception) { CanvasState() }
 

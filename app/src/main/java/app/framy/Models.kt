@@ -22,6 +22,9 @@ data class CanvasState(
     val planner: List<PlannerItem> = emptyList(), val seen: Set<String> = emptySet(),
     val remindersSent: Set<String> = emptySet(), val done: Set<String> = emptySet(),
     val downloaded: Set<Long> = emptySet(), val firstRunDone: Boolean = false, val tokenRejected: Boolean = false,
+    /** null = unknown. Set from Canvas, or by the user when Canvas won't say. */
+    val tokenExpiresAt: Long? = null, val tokenNeverExpires: Boolean = false,
+    val tokenExpiryLooked: Boolean = false, val tokenReminded: Boolean = false,
 )
 
 data class MailState(

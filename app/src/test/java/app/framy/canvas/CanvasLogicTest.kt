@@ -3,6 +3,8 @@ package app.framy.canvas
 import app.framy.CanvasItem
 import app.framy.PlannerItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
@@ -76,5 +78,22 @@ class CanvasLogicTest {
     @Test fun cappedFive() {
         assertEquals(listOf(1, 2, 3, 4, 5) to 7, capped((1..12).toList()))
         assertEquals(listOf(1, 2, 3) to 0, capped(listOf(1, 2, 3)))
+    }
+
+    @Test fun tokenReminderWindow() {
+        val now = 1_000_000_000_000L
+        assertTrue(CanvasLogic.tokenReminderDue(now + 23 * H, false, now))
+        assertFalse(CanvasLogic.tokenReminderDue(now + 25 * H, false, now))
+        assertFalse(CanvasLogic.tokenReminderDue(now + 23 * H, true, now))
+        assertFalse(CanvasLogic.tokenReminderDue(now - H, false, now))
+        assertFalse(CanvasLogic.tokenReminderDue(null, false, now))
+    }
+
+    @Test fun tokenExpiryFromList() {
+        val json = """[{"token_hint":"1~zzz","expires_at":null},{"token_hint":"1~abc","expires_at":"2026-12-10T10:15:00Z"}]"""
+        assertEquals(true to CanvasLogic.parseIso("2026-12-10T10:15:00Z"), CanvasLogic.parseTokenExpiry(json, "1~abcDEF123"))
+        assertEquals(true to null, CanvasLogic.parseTokenExpiry(json, "1~zzzQQ"))
+        assertNull(CanvasLogic.parseTokenExpiry(json, "9~nomatch"))
+        assertNull(CanvasLogic.parseTokenExpiry("{not json", "1~abc"))
     }
 }

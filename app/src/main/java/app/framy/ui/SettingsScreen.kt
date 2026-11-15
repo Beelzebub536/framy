@@ -31,6 +31,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import java.util.Locale
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import java.time.Instant
+import app.framy.CanvasState
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePicker
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,6 +84,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val mail by Store.mail.collectAsState()
+    val canvas by Store.canvas.collectAsState()
 
     // Canvas
     var baseUrl by remember { mutableStateOf(Prefs.canvasBaseUrl) }
@@ -105,7 +115,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 val ok = withContext(Dispatchers.IO) { CanvasApi.validate(baseUrl, token) }
                 if (ok) {
                     Prefs.canvasBaseUrl = baseUrl; Secrets.put("canvasToken", token); token = ""
-                    Store.updateCanvas { it.copy(tokenRejected = false) }
+                    Store.updateCanvas { it.copy(tokenRejected = false, tokenExpiresAt = null, tokenNeverExpires = false, tokenExpiryLooked = false, tokenReminded = false) }
+                    withContext(Dispatchers.IO) { app.framy.lookUpTokenExpiry() }
                     canvasMsg = "Saved. Fetching your courses…"
                     withContext(Dispatchers.IO) { Tick.run(ctx) }
                     canvasMsg = "Saved."
@@ -113,6 +124,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 canvasBusy = false
             }
         }) { Text(if (canvasBusy) "Checking…" else "Save token") }
+        if (hasToken) TokenExpiryRow(canvas)
 
         Section("Gmail")
         OutlinedTextField(address, { address = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Gmail address") }, singleLine = true,
@@ -218,5 +230,41 @@ fun SettingsScreen(onBack: () -> Unit) {
                 TextButton(onClick = { Secrets.put("adminKey", null); taps = 0 }) { Text("Remove key") }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TokenExpiryRow(canvas: CanvasState) {
+    var picking by remember { mutableStateOf(false) }
+    val at = canvas.tokenExpiresAt
+    val sub = MaterialTheme.colorScheme.onSurfaceVariant
+    when {
+        canvas.tokenNeverExpires -> Text("Doesn't expire", fontSize = 14.sp, color = sub)
+        at != null -> {
+            val days = ((at - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0)
+            val date = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
+            Text("Token expires in $days ${if (days == 1L) "day" else "days"} ($date)", Modifier.clickable { picking = true }, fontSize = 14.sp, color = sub)
+        }
+        canvas.tokenExpiryLooked -> Column(Modifier.fillMaxWidth().clickable { picking = true }.padding(vertical = 8.dp)) {
+            Text("Set your token's expiry date", fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+            Text("It's on the Canvas token page", fontSize = 14.sp, color = sub)
+        }
+    }
+    if (picking) {
+        val state = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton(enabled = state.selectedDateMillis != null, onClick = {
+                    picking = false
+                    // the picker returns UTC midnight; store 23:59 local on that date
+                    val day = Instant.ofEpochMilli(state.selectedDateMillis!!).atZone(ZoneId.of("UTC")).toLocalDate()
+                    val ms = day.atTime(23, 59).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    Store.updateCanvas { it.copy(tokenExpiresAt = ms, tokenNeverExpires = false, tokenReminded = false) }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+        ) { DatePicker(state) }
     }
 }
