@@ -1,0 +1,37 @@
+package app.framy.mail
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HtmlCleanTest {
+    @Test fun removesDangerousTags() {
+        val out = HtmlClean.clean("<p>Hi</p><script>x()</script><IFRAME src=a></IFRAME><form><input></form><link rel=stylesheet href=x><meta http-equiv=\"refresh\" content=\"0;url=x\">")
+        assertEquals("<p>Hi</p>", out.trim())
+    }
+
+    @Test fun removesEventAttributes() {
+        val out = HtmlClean.clean("<a href='x' onclick='y()' ONMOUSEOVER=z>a</a>")
+        assertFalse(out.contains("onclick", true)); assertFalse(out.contains("onmouseover", true)); assertTrue(out.contains("href='x'"))
+    }
+
+    @Test fun removesPixelsBySizeStyleAndHost() {
+        val html = """<img src="https://a.com/1.gif" width="1" height="1"><IMG
+        src='https://a.com/2.gif' style="width:1px;height:1px"><img src=https://a.com/3.gif style="display:none">
+        <img src="https://open.sendgrid.net/x.gif"><img src="https://a.com/4.gif" width="1px"><img src="https://a.com/logo.png" width="120">"""
+        val out = HtmlClean.clean(html)
+        for (gone in listOf("1.gif", "2.gif", "3.gif", "4.gif", "sendgrid")) assertFalse(gone, out.contains(gone))
+        assertTrue(out.contains("logo.png"))
+    }
+
+    @Test fun keepsStyleBlocksAndNormalContent() {
+        val out = HtmlClean.clean("<style>.a{color:red}</style><table><tr><td>Hi</td></tr></table>")
+        assertTrue(out.contains("<style>")); assertTrue(out.contains("<td>Hi</td>"))
+    }
+
+    @Test fun trackerHosts() {
+        assertTrue(HtmlClean.isTracker("open.sendgrid.net")); assertTrue(HtmlClean.isTracker("mandrillapp.com"))
+        assertFalse(HtmlClean.isTracker("chess.com"))
+    }
+}

@@ -1,0 +1,39 @@
+package app.framy.mail
+
+/**
+ * Makes email HTML safe to show in a script-less WebView and removes open-tracking pixels.
+ * shortcut: regex, not an HTML parser; a sender who hides a tracker in a normal-sized image still gets through, same as in Gmail.
+ */
+object HtmlClean {
+    private val PAIRED = Regex("(?is)<(script|iframe|object|form)\\b[^>]*>.*?</\\1\\s*>")
+    private val VOID = Regex("(?is)<(?:embed|link|input|iframe|script)\\b[^>]*>")
+    private val REFRESH = Regex("(?is)<meta\\b[^>]*http-equiv\\s*=\\s*[\"']?refresh[^>]*>")
+    private val EVENTS = Regex("(?i)\\s+on\\w+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)")
+    private val IMG = Regex("(?is)<img\\b[^>]*>")
+    private val HOST = Regex("(?i)^(?:https?:)?//([^/:?#'\"\\s>]+)")
+    private val TRACKERS = listOf(
+        "list-manage.com", "mailchimp.com", "sendgrid.net", "hubspotemail.net", "hubspotlinks.com", "hs-analytics.net",
+        "mailgun.org", "mandrillapp.com", "exct.net", "sparkpostmail.com", "mcsv.net", "rs6.net", "pixel.wp.com",
+        "mixpanel.com", "google-analytics.com", "klaviyo.com", "customer.io", "intercom-mail.com",
+    )
+
+    fun isTracker(host: String): Boolean = host.lowercase().let { h -> TRACKERS.any { h == it || h.endsWith(".$it") } }
+
+    fun clean(html: String): String = html
+        .replace(PAIRED, "").replace(VOID, "").replace(REFRESH, "").replace(EVENTS, "")
+        .replace(IMG) { if (isPixel(it.value)) "" else it.value }
+
+    private fun attr(tag: String, name: String): String? =
+        Regex("(?is)\\s$name\\s*=\\s*(\"([^\"]*)\"|'([^']*)'|([^\\s>]+))").find(tag)?.groupValues?.drop(2)?.firstOrNull { it.isNotEmpty() }
+
+    private fun tiny(v: String?): Boolean = v?.let { Regex("^\\s*(\\d+)").find(it)?.groupValues?.get(1)?.toIntOrNull() }?.let { it <= 2 } ?: false
+
+    private fun isPixel(tag: String): Boolean {
+        if (tiny(attr(tag, "width")) || tiny(attr(tag, "height"))) return true
+        val style = attr(tag, "style")?.lowercase()?.replace(Regex("\\s"), "") ?: ""
+        if ("display:none" in style || "visibility:hidden" in style || Regex("opacity:0(\\.0*)?(;|$)").containsMatchIn(style)) return true
+        if (Regex("(?:^|;)(?:width|height):(\\d+)px").findAll(style).any { it.groupValues[1].toInt() <= 2 }) return true
+        val host = attr(tag, "src")?.let { HOST.find(it.trim())?.groupValues?.get(1) } ?: return false
+        return isTracker(host)
+    }
+}
