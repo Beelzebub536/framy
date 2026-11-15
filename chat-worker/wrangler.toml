@@ -1,6 +1,8 @@
 name = "framy-chat"
 main = "src/index.js"
 compatibility_date = "2025-09-01"
+workers_dev = true
+preview_urls = false # no per-version public URLs
 
 [triggers]
 crons = ["0 3 * * *"] # daily cleanup: >60 days old, or beyond the newest 1,000

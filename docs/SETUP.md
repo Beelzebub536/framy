@@ -169,11 +169,15 @@ Now add them on GitHub: repo → **Settings** → **Secrets and variables** → 
 
 ## Part F. Protect `main` (2 min)
 
-- [ ] 1. Repo → **Settings** → **Branches** → **Add branch ruleset** (or "Add rule").
-- [ ] 2. Target: `main`. Tick **Require status checks to pass**, add the three CI checks
-  (they appear after CI has run once). Save.
+- [ ] 1. Repo → **Settings** → **Rules** → **Rulesets** → **New ruleset** → **New branch ruleset**.
+- [ ] 2. Name: `main`. Enforcement status: **Active**.
+- [ ] 3. Target branches → **Add target** → **Include default branch**.
+- [ ] 4. Tick only **Restrict deletions** and **Block force pushes**. Leave
+  **Require status checks to pass** unticked: it would block your own pushes to `main`.
+  Releases are still safe, because `release.yml` reruns every check before it builds the APK.
+- [ ] 5. Scroll down → **Create**.
 
-✅ **Done when:** the rule shows as active.
+✅ **Done when:** the ruleset shows as Active.
 
 ---
 
