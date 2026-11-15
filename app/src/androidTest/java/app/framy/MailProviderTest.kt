@@ -11,4 +11,5 @@ import javax.mail.Session
 @RunWith(AndroidJUnit4::class)
 class MailProviderTest {
     @Test fun imapsProviderIsPackaged() = assertNotNull(Session.getInstance(Properties()).getStore("imaps"))
+    @Test fun smtpsProviderIsPackaged() = assertNotNull(Session.getInstance(Properties()).getTransport("smtps"))
 }

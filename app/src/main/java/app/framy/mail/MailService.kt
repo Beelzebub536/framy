@@ -26,6 +26,7 @@ import javax.mail.Part
 import javax.mail.Session
 import javax.mail.UIDFolder
 import javax.mail.internet.InternetAddress
+import javax.mail.internet.MimeMessage
 import javax.mail.internet.MimeUtility
 
 /** Holds ONE read-only IMAP IDLE connection to Gmail's INBOX so new mail notifies within seconds. */
@@ -45,6 +46,36 @@ class MailService : Service() {
         fun testLogin(address: String, password: String): Boolean = try {
             session(idle = false).getStore("imaps").apply { connect(HOST, 993, address, password) }.close(); true
         } catch (e: Exception) { false }
+
+        private const val SMTP_HOST = "smtp.gmail.com"
+
+        private fun smtpSession() = Session.getInstance(Properties().apply {
+            put("mail.smtps.connectiontimeout", "20000")
+            put("mail.smtps.timeout", "30000")
+            put("mail.smtps.ssl.checkserveridentity", "true")
+            put("mail.smtps.auth", "true")
+        })
+
+        /** Login check for sending. Sends nothing. */
+        fun testSend(address: String, password: String): Boolean = try {
+            smtpSession().getTransport("smtps").apply { connect(SMTP_HOST, 465, address, password) }.close(); true
+        } catch (e: Exception) { false }
+
+        /** Sends one plain-text reply. Never touches the IMAP state: a refused send must not stop instant mail. */
+        fun sendReply(to: String, subject: String, body: String, inReplyTo: String?, references: String?) {
+            val address = Secrets.get("mailAddress") ?: throw javax.mail.AuthenticationFailedException("no address")
+            val password = Secrets.get("mailPassword") ?: throw javax.mail.AuthenticationFailedException("no password")
+            val session = smtpSession()
+            val msg = MimeMessage(session).apply {
+                setFrom(InternetAddress(address))
+                setRecipients(Message.RecipientType.TO, InternetAddress.parse(to))
+                setSubject(subject, "UTF-8")
+                setText(body, "UTF-8")
+                inReplyTo?.let { setHeader("In-Reply-To", it) }
+                references?.let { setHeader("References", it) }
+            }
+            session.getTransport("smtps").use { t -> t.connect(SMTP_HOST, 465, address, password); msg.saveChanges(); t.sendMessage(msg, msg.allRecipients) }
+        }
 
         fun configured() = Secrets.get("mailAddress") != null && Secrets.get("mailPassword") != null
 

@@ -127,7 +127,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                         Secrets.put("mailAddress", address); Secrets.put("mailPassword", password); password = ""
                         Store.updateMail { it.copy(authRejected = false) }
                         MailService.start(ctx); hasMail = true
-                        mailMsg = "Connected. New mail will arrive instantly."
+                        val canSend = withContext(Dispatchers.IO) { MailService.testSend(address, Secrets.get("mailPassword") ?: "") }
+                        mailMsg = if (canSend) "Connected. New mail will arrive instantly."
+                        else "Connected. Mail will arrive instantly, but Gmail won't let Framy send replies."
                     } else mailMsg = "Gmail didn't accept that address or app password."
                     mailBusy = false
                 }
