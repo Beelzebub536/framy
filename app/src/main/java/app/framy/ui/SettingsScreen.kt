@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.framy.BuildConfig
+import app.framy.Notify
 import app.framy.Prefs
 import app.framy.R
 import app.framy.Secrets
@@ -194,8 +195,17 @@ fun SettingsScreen(onBack: () -> Unit) {
             } catch (e: Exception) { ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }) { Text("Allow background") }
 
+        Text("The \"Mail is live\" notification is how Android lets Framy keep that connection. You can hide it from the notification itself; mail keeps arriving.",
+            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        Section("Notification sounds")
+        Text("Pick a sound, vibration, or turn it off.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        listOf("Mail" to Notify.MAIL, "Canvas" to Notify.CANVAS, "Reminders" to Notify.REMINDERS).forEach { (label, channel) ->
+            Text(label, Modifier.fillMaxWidth().clickable { ctx.startActivity(Notify.channelSettings(ctx, channel)) }.padding(vertical = 12.dp), fontSize = 16.sp)
+        }
+
         Section("Privacy")
-        Text("Framy only reads. Your Canvas token and Gmail app password are encrypted on this phone and are sent only to Canvas and Gmail. The Global chat is the one place that sends anything, and only what you post.",
+        Text("Your Canvas token and Gmail app password are encrypted on this phone. The token is sent only to Canvas. The app password is sent only to Gmail. Framy sends something only when you tap Post in Global chat or Send on a reply. Email images load from the sender's servers, with tracking pixels removed; you can turn that off above. Sender logos come from DuckDuckGo.",
             fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

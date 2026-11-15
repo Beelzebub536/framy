@@ -38,6 +38,9 @@ class MainActivity : ComponentActivity() {
         setContent { FramyTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { App() } } }
     }
 
+    override fun onStart() { super.onStart(); app.framy.FramyApp.visible = true }
+    override fun onStop() { app.framy.FramyApp.visible = false; super.onStop() }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         pending.value = intent.getStringExtra("open")
