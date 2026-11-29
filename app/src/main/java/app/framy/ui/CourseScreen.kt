@@ -113,8 +113,13 @@ fun CourseSection(course: Course, section: String, onBack: () -> Unit, onOpen: (
                 "files" -> Files(course)
                 "grades" -> GradesList(course, byGroup = false, onOpen)
                 "assignments" -> GradesList(course, byGroup = true, onOpen)
+                "syllabus" -> Syllabus(course)
+                "pages" -> Pages(course)
+                "announcements" -> Topics(course, announcements = true)
+                "discussions" -> Topics(course, announcements = false)
+                "people" -> People(course)
                 else -> section.removePrefix("a/").toLongOrNull()?.takeIf { section.startsWith("a/") }?.let { AssignmentDetail(course.id, it) }
-                    ?: EmptyState("Coming soon")
+                    ?: EmptyState("Framy can't show this section. Open it in Canvas.")
             }
         }
     }
