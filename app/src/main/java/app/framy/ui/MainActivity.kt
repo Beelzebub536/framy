@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
                 top.startsWith("canvas:") -> canvas.items.firstOrNull { it.id == top.removePrefix("canvas:") }
                     ?.let { CanvasDetail(it, onBack = ::pop) } ?: pop()
                 top.startsWith("planner:") -> canvas.planner.firstOrNull { it.key == top.removePrefix("planner:") }
-                    ?.let { PlannerDetail(it, canvas.done.contains(it.key), onBack = ::pop) } ?: pop()
+                    ?.let { PlannerDetail(it, canvas.done.contains(it.key), onBack = ::pop, onOpen = ::push) } ?: pop()
                 top.startsWith("course:") -> {
                     val rest = top.removePrefix("course:")
                     val section = rest.substringAfter('/', "")

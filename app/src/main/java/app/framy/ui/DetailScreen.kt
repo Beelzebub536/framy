@@ -158,7 +158,7 @@ fun CanvasDetail(item: CanvasItem, onBack: () -> Unit) {
 }
 
 @Composable
-fun PlannerDetail(item: PlannerItem, done: Boolean, onBack: () -> Unit) {
+fun PlannerDetail(item: PlannerItem, done: Boolean, onBack: () -> Unit, onOpen: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val code = Store.canvas.collectAsState().value.courses.firstOrNull { it.id == item.courseId }?.code
     DetailScaffold(code ?: "Assignment", onBack) {
@@ -172,6 +172,8 @@ fun PlannerDetail(item: PlannerItem, done: Boolean, onBack: () -> Unit) {
             if (!item.submitted) Button(onClick = {
                 Store.updateCanvas { s -> s.copy(done = if (done) s.done - item.key else s.done + item.key) }
             }) { Text(if (done) "Undo done" else "Mark done") }
+            if (item.key.startsWith("assignment:") && item.courseId != null)
+                OutlinedButton(onClick = { onOpen("course:${item.courseId}/a/${item.key.substringAfter(':')}") }) { Text("Details") }
             if (item.htmlUrl.isNotBlank()) OutlinedButton(onClick = { openExternally(ctx, item.htmlUrl) }) { Text("Open in Canvas") }
         }
     }

@@ -111,7 +111,10 @@ fun CourseSection(course: Course, section: String, onBack: () -> Unit, onOpen: (
             when (section) {
                 "modules" -> Modules(course)
                 "files" -> Files(course)
-                else -> EmptyState("Coming soon")
+                "grades" -> GradesList(course, byGroup = false, onOpen)
+                "assignments" -> GradesList(course, byGroup = true, onOpen)
+                else -> section.removePrefix("a/").toLongOrNull()?.takeIf { section.startsWith("a/") }?.let { AssignmentDetail(course.id, it) }
+                    ?: EmptyState("Coming soon")
             }
         }
     }
