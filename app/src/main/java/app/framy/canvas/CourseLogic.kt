@@ -103,6 +103,10 @@ object CourseLogic {
             }
         }
         walk(o.optJSONArray("view").objects(), 0)
+        // replies newer than Canvas's cached thread come separately, flat, with their parent's id
+        o.optJSONArray("new_entries").objects().filter { !it.optBoolean("deleted") }.forEach { e ->
+            e.str("message")?.let { out += Reply(names[e.optLong("user_id")] ?: "Someone", e.time("created_at"), it, e.lng("parent_id") != null) }
+        }
         return out
     }
 

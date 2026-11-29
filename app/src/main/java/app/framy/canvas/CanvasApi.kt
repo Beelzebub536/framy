@@ -123,8 +123,8 @@ object CanvasApi {
     fun topicView(courseId: Long, tid: Long): String = get("${base()}/api/v1/courses/$courseId/discussion_topics/$tid/view").body
     fun people(courseId: Long): String = getAllPages("${base()}/api/v1/courses/$courseId/users?include[]=enrollments&per_page=100").toString()
     fun events(contexts: List<String>, from: Long, to: Long): String =
-        get("${base()}/api/v1/calendar_events?type=event&start_date=${at(from)}&end_date=${at(to)}&per_page=100&" +
-            contexts.joinToString("&") { "context_codes[]=$it" }).body
+        getAllPages("${base()}/api/v1/calendar_events?type=event&start_date=${at(from)}&end_date=${at(to)}&per_page=100&" +
+            contexts.joinToString("&") { "context_codes[]=$it" }).toString()
     fun conversations(): String = getAllPages("${base()}/api/v1/conversations?scope=inbox&per_page=50").toString()
 
     /** Read-only. Never throws and never marks the token rejected: a denied lookup just means "ask the user". */

@@ -1,5 +1,6 @@
 package app.framy.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -106,7 +107,10 @@ fun CourseScreen(course: Course, onBack: () -> Unit, onOpen: (String) -> Unit) {
 @Composable
 fun CourseSection(course: Course, section: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val title = SECTIONS.firstOrNull { it.first == section }?.second ?: if (section.startsWith("a/")) "Assignment" else course.code
-    Scaffold(topBar = { CourseBar(title, course, onBack) }) { pad ->
+    // a page or topic opened inside this section: both back controls close it before leaving the section
+    var detail by rememberSaveable(section) { mutableStateOf<String?>(null) }
+    BackHandler(detail != null) { detail = null }
+    Scaffold(topBar = { CourseBar(title, course) { if (detail != null) detail = null else onBack() } }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             when (section) {
                 "modules" -> Modules(course)
@@ -114,9 +118,9 @@ fun CourseSection(course: Course, section: String, onBack: () -> Unit, onOpen: (
                 "grades" -> GradesList(course, byGroup = false, onOpen)
                 "assignments" -> GradesList(course, byGroup = true, onOpen)
                 "syllabus" -> Syllabus(course)
-                "pages" -> Pages(course)
-                "announcements" -> Topics(course, announcements = true)
-                "discussions" -> Topics(course, announcements = false)
+                "pages" -> Pages(course, detail) { detail = it }
+                "announcements" -> Topics(course, announcements = true, detail) { detail = it }
+                "discussions" -> Topics(course, announcements = false, detail) { detail = it }
                 "people" -> People(course)
                 else -> section.removePrefix("a/").toLongOrNull()?.takeIf { section.startsWith("a/") }?.let { AssignmentDetail(course.id, it) }
                     ?: EmptyState("Framy can't show this section. Open it in Canvas.")

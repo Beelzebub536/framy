@@ -103,4 +103,12 @@ class CourseLogicTest {
         val e = CourseLogic.parseEvents("""[{"id":9,"title":"Quiz","start_at":"2026-11-02T10:00:00Z","all_day":false,"location_name":"","context_code":"course_7"}]""").single()
         assertNull(e.location); assertEquals(7L, e.courseId)
     }
+
+    @Test fun discussionViewIncludesNewEntries() {
+        val json = """{"participants":[{"id":1,"display_name":"Ana"}],"view":[{"id":10,"user_id":1,"message":"old"}],
+            "new_entries":[{"id":11,"user_id":1,"parent_id":10,"message":"fresh reply"},{"id":12,"user_id":1,"message":"fresh top"}]}"""
+        val r = CourseLogic.flattenView(json)
+        assertEquals(listOf("old", "fresh reply", "fresh top"), r.map { it.message })
+        assertEquals(listOf(false, true, false), r.map { it.nested })
+    }
 }

@@ -1,6 +1,5 @@
 package app.framy.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,14 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -41,36 +37,34 @@ private fun HtmlBody(html: String, empty: String) = LazyColumn(Modifier.fillMaxS
 @Composable
 fun Syllabus(course: Course) = Loaded("syl" to course.id, { CanvasApi.syllabus(course.id) }) { HtmlBody(it, "No syllabus for this course") }
 
+/** [open] is the page url being read; the list stays loaded (and scrolled) underneath. */
 @Composable
-fun Pages(course: Course) {
-    var open by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(open != null) { open = null }
-    val url = open
-    if (url != null) Loaded(url, { CanvasApi.page(course.id, url) }) { HtmlBody(it, "This page is empty") }
-    else Loaded("pages" to course.id, { CourseLogic.parsePages(CanvasApi.pages(course.id)) }) { pages ->
-        LazyColumn(Modifier.fillMaxSize()) {
+fun Pages(course: Course, open: String?, setOpen: (String?) -> Unit) {
+    val scroll = rememberLazyListState()
+    Loaded("pages" to course.id, { CourseLogic.parsePages(CanvasApi.pages(course.id)) }) { pages ->
+        if (open != null) Loaded(open, { CanvasApi.page(course.id, open) }) { HtmlBody(it, "This page is empty") }
+        else LazyColumn(Modifier.fillMaxSize(), state = scroll) {
             if (pages.isEmpty()) item { EmptyState("No pages in this course.") }
-            items(pages, key = { it.first }) { (u, title) -> TwoLineRow({}, title, "", "", false, { open = u }) }
+            items(pages, key = { it.first }) { (u, title) -> TwoLineRow({}, title, "", "", false, { setOpen(u) }) }
         }
     }
 }
 
 /** Announcements (no replies) or Discussions (with the reply thread). */
 @Composable
-fun Topics(course: Course, announcements: Boolean) {
-    var open by rememberSaveable { mutableStateOf<Long?>(null) }
-    BackHandler(open != null) { open = null }
+fun Topics(course: Course, announcements: Boolean, open: String?, setOpen: (String?) -> Unit) {
+    val scroll = rememberLazyListState()
     Loaded("topics" to (course.id to announcements), {
         CourseLogic.parseTopics(if (announcements) CanvasApi.announcements(course.id) else CanvasApi.topics(course.id))
     }) { topics ->
-        val t = topics.firstOrNull { it.id == open }
+        val t = topics.firstOrNull { it.id.toString() == open }
         if (t != null) TopicDetail(course, t, replies = !announcements)
-        else LazyColumn(Modifier.fillMaxSize()) {
+        else LazyColumn(Modifier.fillMaxSize(), state = scroll) {
             if (topics.isEmpty()) item { EmptyState(if (announcements) "No announcements yet." else "No discussions yet.") }
             items(topics, key = { it.id }) { x ->
                 TwoLineRow({ Avatar(x.author?.take(1)?.uppercase() ?: "?", null) }, x.title,
                     listOfNotNull(x.author, CanvasLogic.stripHtml(x.message).take(140).ifBlank { null }).joinToString(" · "),
-                    x.at?.let { shortTime(it) } ?: "", false, { open = x.id })
+                    x.at?.let { shortTime(it) } ?: "", false, { setOpen(x.id.toString()) })
             }
         }
     }

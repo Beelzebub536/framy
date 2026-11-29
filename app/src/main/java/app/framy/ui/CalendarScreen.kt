@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.framy.CanvasState
 import app.framy.PlannerItem
+import app.framy.Secrets
 import app.framy.canvas.AgendaItem
 import app.framy.canvas.CanvasApi
 import app.framy.canvas.CanvasLogic
@@ -46,7 +47,9 @@ fun CalendarScreen(state: CanvasState, onTab: (String) -> Unit, onChat: () -> Un
         bottomBar = { BottomTabs("tab:calendar", state.items.count { !it.read }, onTab) },
     ) { pad ->
         androidx.compose.foundation.layout.Box(Modifier.padding(pad).fillMaxSize()) {
-            Loaded(state.courses.map { it.id }, {
+            if (!Secrets.has("canvasToken")) EmptyState("Add your Canvas access token to see your calendar.", "Open Settings", onSettings)
+            else if (state.tokenRejected) EmptyState("Canvas rejected your token. Paste a new one.", "Open Settings", onSettings)
+            else Loaded(state.courses.map { it.id }, {
                 val now = System.currentTimeMillis()
                 CourseLogic.contextBatches(state.courses.map { it.id })
                     .flatMap { CourseLogic.parseEvents(CanvasApi.events(it, now - 86_400_000L, now + 30 * 86_400_000L)) }
