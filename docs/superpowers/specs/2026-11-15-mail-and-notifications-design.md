@@ -213,8 +213,8 @@ needs a Google Cloud project, which is ruled out.
     token hint. Canvas's own docs say this API is buggy and poorly documented, so the
     builder must check it against the owner's live token. If it doesn't work, try
     listing `GET /api/v1/users/self/user_generated_tokens` and matching by hint.
-  - If neither works, Settings shows a persistent "Set your token's expiry date" row
-    with a date picker. *(Builder call:)* nothing is stored and no reminder is set
+  - If neither works, a date picker opens at once and can't be dismissed until the user
+    picks the date (owner, 29 Nov: the date is mandatory on every token save). *(Builder call:)* nothing is stored and no reminder is set
     until the user picks a date, because a guessed default could fall after the real
     expiry. Tip under the picker: "It's on the Canvas token page."
   - If Canvas says the token never expires (`expires_at: null`), show "Doesn't

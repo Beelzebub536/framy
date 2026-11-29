@@ -249,6 +249,8 @@ private fun TokenExpiryRow(canvas: CanvasState) {
     var picking by remember { mutableStateOf(false) }
     val at = canvas.tokenExpiresAt
     val sub = MaterialTheme.colorScheme.onSurfaceVariant
+    // Canvas wouldn't say when this token expires: the user must pick the date before going on
+    val mustPick = canvas.tokenExpiryLooked && !canvas.tokenNeverExpires && at == null
     when {
         canvas.tokenNeverExpires -> Text("Doesn't expire", fontSize = 14.sp, color = sub)
         at != null -> {
@@ -256,15 +258,11 @@ private fun TokenExpiryRow(canvas: CanvasState) {
             val date = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
             Text("Token expires in $days ${if (days == 1L) "day" else "days"} ($date)", Modifier.clickable { picking = true }, fontSize = 14.sp, color = sub)
         }
-        canvas.tokenExpiryLooked -> Column(Modifier.fillMaxWidth().clickable { picking = true }.padding(vertical = 8.dp)) {
-            Text("Set your token's expiry date", fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
-            Text("It's on the Canvas token page", fontSize = 14.sp, color = sub)
-        }
     }
-    if (picking) {
+    if (picking || mustPick) {
         val state = rememberDatePickerState()
         DatePickerDialog(
-            onDismissRequest = { picking = false },
+            onDismissRequest = { if (!mustPick) picking = false },
             confirmButton = {
                 TextButton(enabled = state.selectedDateMillis != null, onClick = {
                     picking = false
@@ -274,8 +272,10 @@ private fun TokenExpiryRow(canvas: CanvasState) {
                     Store.updateCanvas { it.copy(tokenExpiresAt = ms, tokenNeverExpires = false, tokenReminded = false) }
                 }) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
-        ) { DatePicker(state) }
+            dismissButton = { if (!mustPick) TextButton(onClick = { picking = false }) { Text("Cancel") } },
+        ) {
+            DatePicker(state, title = { Text("When does this token expire? It's on the Canvas token page.", Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) })
+        }
     }
 }
 
