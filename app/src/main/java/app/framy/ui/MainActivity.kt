@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
     private fun App() {
         // Nothing configured yet: open on Settings (back goes to the Canvas tab).
         var stack by rememberSaveable {
-            mutableStateOf(if (Secrets.get("canvasToken") == null && !MailService.configured()) "tab:canvas\nsettings" else "tab:canvas")
+            mutableStateOf(if (!Secrets.has("canvasToken") && !MailService.configured()) "tab:canvas\nsettings" else "tab:canvas")
         }
         val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
         LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }

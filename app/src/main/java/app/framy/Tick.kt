@@ -33,7 +33,8 @@ object Tick {
     }
 
     private fun pollCanvas(ctx: Context) {
-        if (Secrets.get("canvasToken") == null || Store.canvas.value.tokenRejected) return
+        if (!Secrets.has("canvasToken") || Store.canvas.value.tokenRejected) return
+        if (ctx.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork == null) return // offline: keep the radio and CPU idle
         val now = System.currentTimeMillis()
         try {
             val courses = CanvasApi.courses()

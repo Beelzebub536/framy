@@ -37,6 +37,9 @@ object Secrets {
         } catch (e: Exception) { null }
     }
 
+    /** Presence only: no Keystore decrypt, so it's cheap enough for every tick and recomposition. */
+    fun has(name: String): Boolean = sp.contains(name)
+
     fun put(name: String, value: String?) {
         if (value.isNullOrEmpty()) { sp.edit().remove(name).apply(); return }
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }

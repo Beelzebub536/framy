@@ -220,7 +220,7 @@ fun CanvasScreen(
             PullToRefreshBox(refreshing, onRefresh = {
                 if (!refreshing) scope.launch { refreshing = true; withContext(Dispatchers.IO) { Tick.run(ctx.applicationContext) }; refreshing = false }
             }, Modifier.fillMaxSize()) { when {
-                Secrets.get("canvasToken") == null -> EmptyState("Add your Canvas access token to get updates.", "Open Settings", onSettings)
+                !Secrets.has("canvasToken") -> EmptyState("Add your Canvas access token to get updates.", "Open Settings", onSettings)
                 state.tokenRejected -> EmptyState("Canvas rejected your token. Paste a new one.", "Open Settings", onSettings)
                 segment == 1 -> LazyColumn {
                     val now = System.currentTimeMillis()

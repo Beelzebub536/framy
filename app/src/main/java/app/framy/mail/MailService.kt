@@ -82,7 +82,7 @@ class MailService : Service() {
             session.getTransport("smtps").use { t -> t.connect(SMTP_HOST, 465, address, password); msg.saveChanges(); t.sendMessage(msg, msg.allRecipients) }
         }
 
-        fun configured() = Secrets.get("mailAddress") != null && Secrets.get("mailPassword") != null
+        fun configured() = Secrets.has("mailAddress") && Secrets.has("mailPassword")
 
         fun start(ctx: Context) {
             if (!configured() || Store.mail.value.authRejected) return

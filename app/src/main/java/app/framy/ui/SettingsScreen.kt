@@ -91,7 +91,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     var token by remember { mutableStateOf("") }
     var canvasMsg by remember { mutableStateOf<String?>(null) }
     var canvasBusy by remember { mutableStateOf(false) }
-    val hasToken = remember(canvasMsg) { Secrets.get("canvasToken") != null }
+    val hasToken = remember(canvasMsg) { Secrets.has("canvasToken") }
     // Gmail
     var address by remember { mutableStateOf(Secrets.get("mailAddress") ?: "") }
     var password by remember { mutableStateOf("") }
@@ -232,9 +232,9 @@ fun SettingsScreen(onBack: () -> Unit) {
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Text("Framy ${BuildConfig.VERSION_NAME} · GPL-3.0", Modifier.clickable { taps++ }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (taps >= 7 || Secrets.get("adminKey") != null) {
+        if (taps >= 7 || Secrets.has("adminKey")) {
             OutlinedTextField(adminKey, { adminKey = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                label = { Text(if (Secrets.get("adminKey") != null) "Developer key (saved)" else "Developer key") })
+                label = { Text(if (Secrets.has("adminKey")) "Developer key (saved)" else "Developer key") })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = adminKey.isNotBlank(), onClick = { Secrets.put("adminKey", adminKey); adminKey = "" }) { Text("Save key") }
                 TextButton(onClick = { Secrets.put("adminKey", null); taps = 0 }) { Text("Remove key") }

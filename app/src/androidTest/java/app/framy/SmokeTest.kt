@@ -6,6 +6,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import app.framy.ui.MainActivity
@@ -40,5 +42,11 @@ class SmokeTest {
         rule.onNodeWithText("Settings").assertExists()
         pressBack()
         rule.onAllNodesWithText("Mail")[0].assertExists()
+        rule.onNodeWithText("Calendar").performClick()
+        rule.onAllNodesWithText("Calendar")[0].assertExists()
+        rule.onNodeWithText("Messages").performClick()
+        rule.onAllNodesWithText("Messages")[0].assertExists()
+        rule.onAllNodesWithText("Canvas")[0].performClick()
+        rule.onAllNodesWithText("Updates")[0].performTouchInput { swipeDown() } // pull to refresh with no token: no crash
     }
 }
