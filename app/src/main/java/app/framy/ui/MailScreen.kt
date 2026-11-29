@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -83,13 +84,18 @@ fun MailScreen(state: MailState, canvasUnread: Int, onOpen: (MailItem) -> Unit, 
     val snack = remember { SnackbarHostState() }
     var sheetFor by remember { mutableStateOf<MailItem?>(null) }
     val configured = remember(state) { MailService.configured() }
+    val ctx = LocalContext.current
+    var refreshing by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = { TabTopBar("Mail", onChat, onSettings, extra = { if (state.live) LivePill() }) },
         bottomBar = { BottomTabs("tab:mail", canvasUnread, onTab) },
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
+        // a pull re-proves the Gmail connection (reconnects if it dropped); new mail then arrives through it
+        PullToRefreshBox(refreshing, onRefresh = {
+            if (!refreshing) scope.launch { refreshing = true; withContext(Dispatchers.IO) { MailService.renew(ctx.applicationContext) }; refreshing = false }
+        }, Modifier.padding(pad).fillMaxSize()) {
             when {
                 !configured -> EmptyState("Add your Gmail address and app password to get email instantly.", "Open Settings", onSettings)
                 state.authRejected -> EmptyState("Gmail rejected your app password. Create a new one.", "Open Settings", onSettings)

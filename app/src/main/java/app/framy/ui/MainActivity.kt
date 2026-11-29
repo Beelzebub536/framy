@@ -26,7 +26,7 @@ import androidx.compose.ui.Modifier
 import app.framy.Store
 import app.framy.mail.MailService
 
-/** Tiny string-route stack: "tab:canvas" | "tab:mail" | "canvas:<id>" | "planner:<key>" | "course:<id>[/section]" | "mail:<uid>" | "chat" | "settings". */
+/** Tiny string-route stack: "tab:canvas" | "tab:calendar" | "tab:messages" | "tab:mail" | "canvas:<id>" | "planner:<key>" | "course:<id>[/section]" | "mail:<uid>" | "chat" | "settings". */
 class MainActivity : ComponentActivity() {
     private val pending = mutableStateOf<String?>(null)
 
@@ -77,6 +77,8 @@ class MainActivity : ComponentActivity() {
             when {
                 top == "tab:canvas" -> CanvasScreen(canvas, onOpen = { push("canvas:${it.id}") }, onOpenPlanner = { push("planner:${it.key}") },
                     onOpenCourse = { push("course:${it.id}") }, onTab = ::tab, onChat = { push("chat") }, onSettings = { push("settings") })
+                top == "tab:calendar" -> CalendarScreen(canvas, onTab = ::tab, onChat = { push("chat") }, onSettings = { push("settings") }, onOpenPlanner = { push("planner:${it.key}") })
+                top == "tab:messages" -> MessagesScreen(canvas.items.count { !it.read }, onTab = ::tab, onChat = { push("chat") }, onSettings = { push("settings") })
                 top == "tab:mail" -> MailScreen(mail, canvas.items.count { !it.read }, onOpen = { push("mail:${it.uid}") }, onTab = ::tab, onChat = { push("chat") }, onSettings = { push("settings") })
                 top.startsWith("canvas:") -> canvas.items.firstOrNull { it.id == top.removePrefix("canvas:") }
                     ?.let { CanvasDetail(it, onBack = ::pop) } ?: pop()

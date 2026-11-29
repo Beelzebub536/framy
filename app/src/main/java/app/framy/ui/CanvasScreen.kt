@@ -26,7 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -78,13 +78,12 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TabTopBar(title: String, onChat: () -> Unit, onSettings: () -> Unit, extra: @Composable () -> Unit = {}, onRefresh: (() -> Unit)? = null) {
+fun TabTopBar(title: String, onChat: () -> Unit, onSettings: () -> Unit, extra: @Composable () -> Unit = {}) {
     TopAppBar(
         title = { Text(title, fontSize = 22.sp) },
         actions = {
             extra()
             IconButton(onClick = onChat) { Icon(painterResource(R.drawable.ic_chat), contentDescription = "Global chat") }
-            if (onRefresh != null) IconButton(onClick = onRefresh) { Icon(painterResource(R.drawable.ic_refresh), contentDescription = "Refresh") }
             IconButton(onClick = onSettings) { Icon(painterResource(R.drawable.ic_settings), contentDescription = "Settings") }
         },
     )
@@ -101,10 +100,11 @@ fun BottomTabs(current: String, canvasUnread: Int, onTab: (String) -> Unit) {
                 }
             },
         )
-        NavigationBarItem(
-            selected = current == "tab:mail", onClick = { onTab("tab:mail") }, label = { Text("Mail") },
-            icon = { Icon(painterResource(R.drawable.ic_mail), contentDescription = null) },
-        )
+        listOf(Triple("tab:calendar", "Calendar", R.drawable.ic_calendar), Triple("tab:messages", "Messages", R.drawable.ic_messages),
+            Triple("tab:mail", "Mail", R.drawable.ic_mail)).forEach { (route, label, icon) ->
+            NavigationBarItem(selected = current == route, onClick = { onTab(route) }, label = { Text(label) },
+                icon = { Icon(painterResource(icon), contentDescription = null) })
+        }
     }
 }
 
@@ -192,6 +192,7 @@ fun <T> LazyListScope.dayGroups(items: List<T>, time: (T) -> Long, key: (T) -> A
 
 // ---- Canvas tab ----
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CanvasScreen(
     state: CanvasState, onOpen: (CanvasItem) -> Unit, onOpenPlanner: (PlannerItem) -> Unit, onOpenCourse: (Course) -> Unit,
@@ -206,20 +207,19 @@ fun CanvasScreen(
 
     Scaffold(
         topBar = {
-            TabTopBar("Canvas", onChat, onSettings, onRefresh = {
-                if (!refreshing) scope.launch { refreshing = true; withContext(Dispatchers.IO) { Tick.run(ctx.applicationContext) }; refreshing = false }
-            })
+            TabTopBar("Canvas", onChat, onSettings)
         },
         bottomBar = { BottomTabs("tab:canvas", state.items.count { !it.read }, onTab) },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                 listOf("Updates", if (todo.isEmpty()) "To do" else "To do (${todo.size})", "Courses").forEachIndexed { i, label ->
                     SegmentedButton(selected = segment == i, onClick = { segment = i }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(label, maxLines = 1) }
                 }
             }
-            when {
+            PullToRefreshBox(refreshing, onRefresh = {
+                if (!refreshing) scope.launch { refreshing = true; withContext(Dispatchers.IO) { Tick.run(ctx.applicationContext) }; refreshing = false }
+            }, Modifier.fillMaxSize()) { when {
                 Secrets.get("canvasToken") == null -> EmptyState("Add your Canvas access token to get updates.", "Open Settings", onSettings)
                 state.tokenRejected -> EmptyState("Canvas rejected your token. Paste a new one.", "Open Settings", onSettings)
                 segment == 1 -> LazyColumn {
@@ -263,7 +263,7 @@ fun CanvasScreen(
                         )
                     }
                 }
-            }
+            } }
         }
     }
 }
