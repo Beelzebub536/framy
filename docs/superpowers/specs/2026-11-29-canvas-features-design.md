@@ -73,7 +73,9 @@ The owner chose A.
 The bottom bar grows from 2 buttons to 4: **Canvas · Calendar · Messages · Mail**.
 
 - "Messages" is the Canvas inbox. It's named that so it isn't confused with Gmail.
-- The Messages button shows a badge with the unread count, read from the inbox list.
+- *(Builder call:)* there is **no** Messages badge. Unread Canvas conversations already
+  arrive in Updates and count in the Canvas badge. A second badge would need a new
+  background call and would count the same message twice.
 - The **Canvas** tab keeps its Updates · To do · Courses segments.
 - Tapping a course opens its **course home**.
 
@@ -111,6 +113,16 @@ The bottom bar grows from 2 buttons to 4: **Canvas · Calendar · Messages · Ma
   - When the course hides totals (both missing or null), show no total.
   - Otherwise show "Current grade: A- (91.2%)".
 - **Per assignment:** `GET /api/v1/courses/:id/assignments?include[]=submission&order_by=due_at&per_page=100`.
+  *(Builder call)* Status precedence, first match wins:
+  1. "Excused"
+  2. "Graded" (shows the score; adds " · late" when `late`)
+  3. "Missing"
+  4. "Late"
+  5. "Submitted"
+  6. "No submission needed", when `submission_types` is only `none`, `on_paper`
+     or `not_graded`
+  7. "Not submitted"
+
   Each row shows:
   - the title
   - the due date
@@ -127,6 +139,10 @@ The same data as the Grades rows, grouped:
 2. Upcoming
 3. No due date
 4. Past
+
+*(Builder call:)* **Overdue** means past due, not submitted, not graded, not excused, it
+takes a submission, and it isn't in Framy's "Mark done" set. Anything else past its
+due date is **Past**.
 
 ### Assignment details
 
@@ -153,7 +169,7 @@ The same data as the Grades rows, grouped:
 | Syllabus | — | `GET /api/v1/courses/:id?include[]=syllabus_body` |
 | Pages | `GET /api/v1/courses/:id/pages?sort=title&per_page=100` | `GET /api/v1/courses/:id/pages/:url` |
 | Announcements | `GET /api/v1/announcements?context_codes[]=course_:id&start_date=<180 days ago>&per_page=50` (Canvas's default window is only 14 days) | the item's `message` from the list |
-| Discussions | `GET /api/v1/courses/:id/discussion_topics?per_page=50` | `GET …/discussion_topics/:tid/view`: show the topic message, then replies as a flat thread (author, date, message), with nested replies indented one level |
+| Discussions | `GET /api/v1/courses/:id/discussion_topics?per_page=50` | The topic's `message` comes from the list response, since `/view` doesn't include it. Replies come from `GET …/discussion_topics/:tid/view` as a flat thread (author, date, message), with nested replies indented one level. *(Builder call:)* if `/view` is refused (topics where you must post first), show the topic and the note "Replies show in Canvas after you post" with **Open in Canvas**. |
 | People | `GET /api/v1/courses/:id/users?include[]=enrollments&per_page=100`, grouped Teachers · TAs · Students | — |
 
 - Lists page through Canvas's `Link` header with the existing `getAllPages` (5-page cap).
@@ -174,6 +190,8 @@ the WebView makes its own requests.
   - `GET /api/v1/calendar_events?type=event&start_date=…&end_date=…&context_codes[]=user_self&context_codes[]=course_<id>…&per_page=100`.
     Canvas allows at most 10 context codes per request, so batch them.
   - The stored planner items (to-dos). They're already there, so no extra request.
+    *(Builder call:)* only items in `CanvasLogic.todo` that are due from today onward.
+    Overdue work lives in the To do tab.
 - **Rows:**
   - Events show their time and title, plus the location when there is one.
   - To-dos show "Due 11:59 PM" and the course code.
@@ -214,6 +232,12 @@ Every new screen uses the same three states the Modules screen already uses:
 - `Fail.Hidden`: "Hidden for this course"
 - any other failure: "Couldn't load. Pull to try again."
 
+### Existing entry points
+
+*(Builder call:)* Updates rows and notifications keep opening the existing detail
+screen, which already shows a conversation or topic. Only the Planner detail gets the
+new **Details** button. That keeps the routing change small.
+
 ## Testing
 
 Unit tests (pure parsing, JVM), in `CanvasLogic` or a new `canvas/CourseLogic.kt`:
@@ -224,6 +248,7 @@ Unit tests (pure parsing, JVM), in `CanvasLogic` or a new `canvas/CourseLogic.kt
 - the assignments grouping (overdue, upcoming, no due date, past)
 - the calendar merge and day grouping, including the 10-context batching
 - conversation participants without "you", and the unread flag
+- assignment status precedence and the Overdue rule (no-submission types, Mark done)
 - discussion `view` flattening (one level of indent)
 
 Emulator smoke test: the four bottom-bar buttons open, and pulling down on Canvas
