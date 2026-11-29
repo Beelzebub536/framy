@@ -20,9 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -46,7 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.framy.Course
 import app.framy.Downloads
+import app.framy.Prefs
 import app.framy.R
+import app.framy.canvas.CourseLogic
+import app.framy.canvas.CourseTab
 import app.framy.Store
 import app.framy.canvas.CanvasApi
 import app.framy.canvas.CanvasException
@@ -57,35 +58,61 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-private sealed interface Load<out T> {
-    data object Loading : Load<Nothing>
-    data object Hidden : Load<Nothing>
-    data object Failed : Load<Nothing>
-    data class Ok<T>(val value: T) : Load<T>
-}
-
-private suspend fun <T> load(block: () -> T): Load<T> = withContext(Dispatchers.IO) {
-    try { Load.Ok(block()) } catch (e: CanvasException) { if (e.fail is Fail.Hidden) Load.Hidden else Load.Failed } catch (e: Exception) { Load.Failed }
-}
-
 private fun JSONArray.objs() = (0 until length()).map { getJSONObject(it) }
+
+private val SECTIONS = listOf(
+    "announcements" to "Announcements", "assignments" to "Assignments", "grades" to "Grades", "modules" to "Modules",
+    "files" to "Files", "pages" to "Pages", "discussions" to "Discussions", "syllabus" to "Syllabus", "people" to "People",
+)
+private val KNOWN = SECTIONS.map { it.first }.toSet()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CourseScreen(course: Course, onBack: () -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(0) }
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Column { Text(course.code, fontSize = 22.sp); Text(course.name, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") } },
-        )
-    }) { pad ->
+private fun CourseBar(title: String, course: Course, onBack: () -> Unit) = TopAppBar(
+    title = { Column { Text(title, fontSize = 22.sp, maxLines = 1); Text(course.code, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+    navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Back") } },
+)
+
+/** The course's own Canvas menu: only the sections the teacher turned on, in Canvas's order. */
+@Composable
+fun CourseScreen(course: Course, onBack: () -> Unit, onOpen: (String) -> Unit) {
+    val ctx = LocalContext.current
+    Scaffold(topBar = { CourseBar(course.name, course, onBack) }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(tab == 0, { tab = 0 }, text = { Text("Modules") })
-                Tab(tab == 1, { tab = 1 }, text = { Text("Files") })
+            Loaded(course.id, {
+                // a failed tab list still gives a usable menu; each section then reports "hidden" by itself
+                runCatching { CourseLogic.parseTabs(CanvasApi.tabs(course.id), Prefs.canvasBaseUrl) }
+                    .getOrElse { SECTIONS.map { (id, label) -> CourseTab(id, label, "") } }
+            }) { tabs ->
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(tabs, key = { it.id }) { t ->
+                        val known = t.id in KNOWN
+                        Row(
+                            Modifier.fillMaxWidth().height(56.dp).clickable { if (known) onOpen("course:${course.id}/${t.id}") else openExternally(ctx, t.htmlUrl) }
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(t.label, Modifier.weight(1f), fontSize = 16.sp)
+                            if (!known) Icon(painterResource(R.drawable.ic_open_external), contentDescription = "Opens in browser", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
-            if (tab == 0) Modules(course) else Files(course)
+        }
+    }
+}
+
+/** One section of a course. Unknown sections fall back to the course home. */
+@Composable
+fun CourseSection(course: Course, section: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
+    val title = SECTIONS.firstOrNull { it.first == section }?.second ?: if (section.startsWith("a/")) "Assignment" else course.code
+    Scaffold(topBar = { CourseBar(title, course, onBack) }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            when (section) {
+                "modules" -> Modules(course)
+                "files" -> Files(course)
+                else -> EmptyState("Coming soon")
+            }
         }
     }
 }

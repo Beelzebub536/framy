@@ -26,7 +26,7 @@ import androidx.compose.ui.Modifier
 import app.framy.Store
 import app.framy.mail.MailService
 
-/** Tiny string-route stack: "tab:canvas" | "tab:mail" | "canvas:<id>" | "planner:<key>" | "course:<id>" | "mail:<uid>" | "chat" | "settings". */
+/** Tiny string-route stack: "tab:canvas" | "tab:mail" | "canvas:<id>" | "planner:<key>" | "course:<id>[/section]" | "mail:<uid>" | "chat" | "settings". */
 class MainActivity : ComponentActivity() {
     private val pending = mutableStateOf<String?>(null)
 
@@ -82,8 +82,13 @@ class MainActivity : ComponentActivity() {
                     ?.let { CanvasDetail(it, onBack = ::pop) } ?: pop()
                 top.startsWith("planner:") -> canvas.planner.firstOrNull { it.key == top.removePrefix("planner:") }
                     ?.let { PlannerDetail(it, canvas.done.contains(it.key), onBack = ::pop) } ?: pop()
-                top.startsWith("course:") -> canvas.courses.firstOrNull { it.id.toString() == top.removePrefix("course:") }
-                    ?.let { CourseScreen(it, onBack = ::pop) } ?: pop()
+                top.startsWith("course:") -> {
+                    val rest = top.removePrefix("course:")
+                    val section = rest.substringAfter('/', "")
+                    canvas.courses.firstOrNull { it.id.toString() == rest.substringBefore('/') }?.let {
+                        if (section.isEmpty()) CourseScreen(it, onBack = ::pop, onOpen = ::push) else CourseSection(it, section, onBack = ::pop, onOpen = ::push)
+                    } ?: pop()
+                }
                 top.startsWith("mail:") -> mail.items.firstOrNull { it.uid.toString() == top.removePrefix("mail:") }
                     ?.let { MailDetail(it, onReply = { push("reply:${it.uid}") }, onBack = ::pop) } ?: pop()
                 top.startsWith("reply:") -> mail.items.firstOrNull { it.uid.toString() == top.removePrefix("reply:") }

@@ -105,6 +105,28 @@ object CanvasApi {
     fun topic(courseId: Long, topicId: Long): JSONObject = JSONObject(get("${base()}/api/v1/courses/$courseId/discussion_topics/$topicId").body)
     fun conversation(id: Long): JSONObject = JSONObject(get("${base()}/api/v1/conversations/$id?auto_mark_as_read=false").body)
 
+    // Course screens, calendar and inbox. All GETs; each returns Canvas's raw JSON for CourseLogic to parse.
+    private fun day(n: Long) = URLEncoder.encode(Instant.ofEpochMilli(System.currentTimeMillis() + n * 86_400_000L).toString(), "UTF-8")
+    private fun at(ms: Long) = URLEncoder.encode(Instant.ofEpochMilli(ms).toString(), "UTF-8")
+    fun tabs(courseId: Long): String = get("${base()}/api/v1/courses/$courseId/tabs").body
+    fun enrollments(): String = get("${base()}/api/v1/users/self/enrollments?type[]=StudentEnrollment&state[]=active&per_page=100").body
+    fun assignments(courseId: Long): String = getAllPages("${base()}/api/v1/courses/$courseId/assignments?include[]=submission&order_by=due_at&per_page=100").toString()
+    fun assignment(courseId: Long, aid: Long): JSONObject = JSONObject(get("${base()}/api/v1/courses/$courseId/assignments/$aid").body)
+    fun mySubmission(courseId: Long, aid: Long): JSONObject =
+        JSONObject(get("${base()}/api/v1/courses/$courseId/assignments/$aid/submissions/self?include[]=submission_comments&include[]=rubric_assessment").body)
+    fun syllabus(courseId: Long): String = JSONObject(get("${base()}/api/v1/courses/$courseId?include[]=syllabus_body").body).optString("syllabus_body")
+    fun pages(courseId: Long): String = getAllPages("${base()}/api/v1/courses/$courseId/pages?sort=title&per_page=100").toString()
+    fun page(courseId: Long, url: String): String =
+        JSONObject(get("${base()}/api/v1/courses/$courseId/pages/${URLEncoder.encode(url, "UTF-8")}").body).optString("body")
+    fun announcements(courseId: Long): String = get("${base()}/api/v1/announcements?context_codes[]=course_$courseId&start_date=${day(-180)}&per_page=50").body
+    fun topics(courseId: Long): String = getAllPages("${base()}/api/v1/courses/$courseId/discussion_topics?per_page=50").toString()
+    fun topicView(courseId: Long, tid: Long): String = get("${base()}/api/v1/courses/$courseId/discussion_topics/$tid/view").body
+    fun people(courseId: Long): String = getAllPages("${base()}/api/v1/courses/$courseId/users?include[]=enrollments&per_page=100").toString()
+    fun events(contexts: List<String>, from: Long, to: Long): String =
+        get("${base()}/api/v1/calendar_events?type=event&start_date=${at(from)}&end_date=${at(to)}&per_page=100&" +
+            contexts.joinToString("&") { "context_codes[]=$it" }).body
+    fun conversations(): String = getAllPages("${base()}/api/v1/conversations?scope=inbox&per_page=50").toString()
+
     /** Read-only. Never throws and never marks the token rejected: a denied lookup just means "ask the user". */
     fun tokenExpiry(): TokenExpiry = try {
         val token = token()
