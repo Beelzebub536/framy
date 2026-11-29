@@ -17,7 +17,7 @@ android {
         versionCode = prop("framyVersionCode")?.toInt() ?: 1
         versionName = prop("framyVersionName") ?: "0.1.0-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "CHAT_URL", "\"${prop("framyChatUrl") ?: ""}\"")
+        buildConfigField("String", "CHAT_URL", "\"${prop("framyChatUrl") ?: "https://framy-chat.framy-app.workers.dev"}\"")
     }
 
     signingConfigs {

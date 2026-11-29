@@ -63,6 +63,7 @@ import app.framy.PlannerItem
 import app.framy.R
 import app.framy.Secrets
 import app.framy.Tick
+import app.framy.canvas.CanvasLogic
 import app.framy.mail.Logos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -201,6 +202,7 @@ fun CanvasScreen(
     var refreshing by rememberSaveable { mutableStateOf(false) }
     var segment by rememberSaveable { mutableStateOf(0) }
     val codes = state.courses.associate { it.id to it.code }
+    val todo = CanvasLogic.todo(state.planner, state.done)
 
     Scaffold(
         topBar = {
@@ -213,14 +215,27 @@ fun CanvasScreen(
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                listOf("Updates", "Courses").forEachIndexed { i, label ->
-                    SegmentedButton(selected = segment == i, onClick = { segment = i }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+                listOf("Updates", if (todo.isEmpty()) "To do" else "To do (${todo.size})", "Courses").forEachIndexed { i, label ->
+                    SegmentedButton(selected = segment == i, onClick = { segment = i }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(label, maxLines = 1) }
                 }
             }
             when {
                 Secrets.get("canvasToken") == null -> EmptyState("Add your Canvas access token to get updates.", "Open Settings", onSettings)
                 state.tokenRejected -> EmptyState("Canvas rejected your token. Paste a new one.", "Open Settings", onSettings)
                 segment == 1 -> LazyColumn {
+                    val now = System.currentTimeMillis()
+                    if (todo.isEmpty()) item { EmptyState("Nothing left to hand in for the next 30 days.") }
+                    items(todo, key = { it.key }) { p ->
+                        val code = codes[p.courseId]
+                        val overdue = p.dueAt < now
+                        TwoLineRow(
+                            { Avatar(code?.take(3)?.uppercase() ?: "?", p.courseId) }, p.title,
+                            listOfNotNull(code, (if (overdue) "Overdue · was due " else "Due ") + CanvasLogic.formatDue(p.dueAt)).joinToString(" · "),
+                            if (overdue) "Late" else shortDue(p.dueAt - now), overdue, { onOpenPlanner(p) },
+                        )
+                    }
+                }
+                segment == 2 -> LazyColumn {
                     if (state.courses.isEmpty()) item { EmptyState("No active courses yet. Tap refresh to sync.") }
                     items(state.courses, key = { it.id }) { c ->
                         TwoLineRow({ Avatar(c.code.take(3).uppercase(), c.id) }, c.code, c.name, "", false, { onOpenCourse(c) })
@@ -228,7 +243,7 @@ fun CanvasScreen(
                 }
                 else -> LazyColumn {
                     val now = System.currentTimeMillis()
-                    val due = state.planner.filter { !it.submitted && it.key !in state.done && it.dueAt > now }.sortedBy { it.dueAt }
+                    val due = todo.filter { it.dueAt in now..now + 7 * 24 * 3_600_000L } // the full list is in To do
                     if (due.isNotEmpty()) {
                         item(key = "h-due") { SectionHeader("Due soon") }
                         items(due.chunked(2), key = { it.first().key }) { pair ->
@@ -252,6 +267,9 @@ fun CanvasScreen(
         }
     }
 }
+
+/** "5h", "3d": time left until a due date. */
+private fun shortDue(left: Long): String = (left / 3_600_000).let { h -> if (h < 24) "${h.coerceAtLeast(1)}h" else "${h / 24}d" }
 
 @Composable
 private fun DueCard(item: PlannerItem, code: String?, now: Long, modifier: Modifier, onClick: () -> Unit) {

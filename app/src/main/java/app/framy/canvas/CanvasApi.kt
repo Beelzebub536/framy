@@ -86,8 +86,9 @@ object CanvasApi {
     fun activity(): List<CanvasItem> = CanvasLogic.parseActivity(get("${base()}/api/v1/users/self/activity_stream?per_page=50").body)
 
     fun planner(now: Long): List<PlannerItem> {
-        val from = URLEncoder.encode(Instant.ofEpochMilli(now).toString(), "UTF-8")
-        val to = URLEncoder.encode(Instant.ofEpochMilli(now + 14L * 24 * 3_600_000).toString(), "UTF-8")
+        val day = 24 * 3_600_000L
+        val from = URLEncoder.encode(Instant.ofEpochMilli(now - 14 * day).toString(), "UTF-8") // overdue work stays visible
+        val to = URLEncoder.encode(Instant.ofEpochMilli(now + 30 * day).toString(), "UTF-8")
         return CanvasLogic.parsePlanner(get("${base()}/api/v1/planner/items?start_date=$from&end_date=$to&per_page=100").body, base())
     }
 

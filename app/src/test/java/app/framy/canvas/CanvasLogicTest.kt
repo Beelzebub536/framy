@@ -96,4 +96,15 @@ class CanvasLogicTest {
         assertNull(CanvasLogic.parseTokenExpiry(json, "9~nomatch"))
         assertNull(CanvasLogic.parseTokenExpiry("{not json", "1~abc"))
     }
+
+    @Test fun todoKeepsOverdueAndDropsDone() {
+        val now = 1_000_000_000_000L
+        val items = listOf(
+            PlannerItem("assignment:1", "Late lab", 1, now - 2 * H, false, ""),
+            PlannerItem("assignment:2", "Next quiz", 1, now + 5 * H, false, ""),
+            PlannerItem("assignment:3", "Handed in", 1, now + H, true, ""),
+            PlannerItem("assignment:4", "Marked done", 1, now + H, false, ""),
+        )
+        assertEquals(listOf("Late lab", "Next quiz"), CanvasLogic.todo(items, setOf("assignment:4")).map { it.title })
+    }
 }

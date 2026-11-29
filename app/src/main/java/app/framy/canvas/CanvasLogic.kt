@@ -72,6 +72,10 @@ object CanvasLogic {
         if (firstRun) emptyList()
         else fetched.filter { it.id !in seen && (it.courseId == null || it.courseId in activeCourseIds) }
 
+    /** Still to hand in, overdue first: everything not submitted and not marked done, by due date. */
+    fun todo(planner: List<PlannerItem>, done: Set<String>): List<PlannerItem> =
+        planner.filter { !it.submitted && it.key !in done }.sortedBy { it.dueAt }
+
     /** True once, inside the last 24 h before the token expires. */
     fun tokenReminderDue(expiresAt: Long?, reminded: Boolean, now: Long): Boolean =
         expiresAt != null && !reminded && expiresAt - now in 1..(24 * H)

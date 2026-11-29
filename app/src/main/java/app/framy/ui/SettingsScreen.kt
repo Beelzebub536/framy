@@ -203,7 +203,11 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        Section("Keep mail instant")
+        Section("Keep Framy running")
+        Text("Some phones (Infinix, Tecno, itel, Xiaomi and others) fully stop an app when you swipe it out of recent apps. Framy then can't check Canvas or mail until you open it again. To stop that:\n1. Tap Open auto-start below and turn Framy on.\n2. Open recent apps and lock Framy (pull its card down, or tap the lock).",
+            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = { openAutoStart(ctx) }) { Text("Open auto-start") }
+
         val ignoring = remember(mail.live) { ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName) }
         Text(if (ignoring) "Done. Android won't pause Framy's mail connection." else "Android may pause the mail connection while your phone sleeps. Allow Framy to run in the background so mail stays instant.",
             fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -273,4 +277,11 @@ private fun TokenExpiryRow(canvas: CanvasState) {
             dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
         ) { DatePicker(state) }
     }
+}
+
+/** Infinix/Tecno/itel keep auto-start in Phone Master; everyone else gets Framy's app info page. */
+private fun openAutoStart(ctx: android.content.Context) {
+    val transsion = Intent().setClassName("com.transsion.phonemaster", "com.cyin.himgr.autostart.AutoStartActivity")
+    val appInfo = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+    for (i in listOf(transsion, appInfo)) try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (_: Exception) {}
 }
