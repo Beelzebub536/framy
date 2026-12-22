@@ -52,7 +52,8 @@ export async function handle(request, env, sql) {
     const latest = (await releases(env))[0];
     const apk = latest?.assets?.find((a) => a.name.endsWith('.apk'));
     if (!latest || !apk) return json({ error: 'no release' }, 404);
-    return json({ version: latest.tag_name.replace(/^v/, ''), apk: apk.browser_download_url, notes: (latest.body || '').slice(0, 2000) });
+    const busiest = (await sql`SELECT coalesce(max(n), 0) AS m FROM checkins WHERE day > current_date - 7`)[0]?.m ?? 0;
+    return json({ version: latest.tag_name.replace(/^v/, ''), apk: apk.browser_download_url, notes: (latest.body || '').slice(0, 2000), chat: Number(busiest) >= CHAT_AT });
   }
 
   if (path === '/dashboard' && request.method === 'GET') {
@@ -68,6 +69,7 @@ export async function handle(request, env, sql) {
 }
 
 const REPO = 'Beelzebub536/framy';
+const CHAT_AT = 1000; // Global chat shows in the app once one day in the last week had this many phones
 
 // Kept in the Worker's memory: the Cache API does nothing on workers.dev. A failure keeps the last good list.
 // shortcut: memory is per Cloudflare isolate, so each isolate asks GitHub once an hour; set GITHUB_TOKEN if that ever hits the limit.

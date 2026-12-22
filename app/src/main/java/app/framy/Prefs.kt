@@ -35,6 +35,11 @@ object Prefs {
 
     private var mailLayoutState by mutableStateOf("sender")
 
+    /** Set by the daily update check: Global chat opens once Framy has 1,000 phones on one day. */
+    var chatOpen: Boolean
+        get() = sp.getBoolean("chatOpen", false)
+        set(v) { sp.edit().putBoolean("chatOpen", v).apply() }
+
     /** "sender" (name as headline) | "subject" (subject as headline, two lines of body). */
     var mailLayout: String
         get() = mailLayoutState

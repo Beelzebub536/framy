@@ -101,15 +101,14 @@ test('autoUpdateCheckCountsOnce', withGitHub(async () => {
   const sql = fakeSql();
   const res = await handle(new Request('https://w/update?auto=1'), env(), sql);
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { version: '0.4.0', apk: 'https://github.com/x.apk', notes: 'notes' });
-  assert.equal(sql.calls.length, 1);
-  assert.match(sql.calls[0].text, /INSERT INTO checkins/);
+  assert.deepEqual(await res.json(), { version: '0.4.0', apk: 'https://github.com/x.apk', notes: 'notes', chat: false });
+  assert.equal(sql.calls.filter((c) => /INSERT INTO checkins/.test(c.text)).length, 1);
 }));
 
 test('manualUpdateCheckNotCounted', withGitHub(async () => {
   const sql = fakeSql();
   await handle(new Request('https://w/update'), env(), sql);
-  assert.equal(sql.calls.length, 0);
+  assert.equal(sql.calls.filter((c) => /INSERT/.test(c.text)).length, 0);
 }));
 
 test('dashboardNeedsAdminKey', async () => {
@@ -135,7 +134,7 @@ test('rateLimitedCheckStillAnswersButNotCounted', withGitHub(async () => {
   const sql = fakeSql();
   const res = await handle(new Request('https://w/update?auto=1'), env(false), sql);
   assert.equal(res.status, 200);
-  assert.equal(sql.calls.length, 0);
+  assert.equal(sql.calls.filter((c) => /INSERT/.test(c.text)).length, 0);
 }));
 
 test('releasesAskGitHubOnceAnHourAndKeepLastGoodList', async () => {
@@ -151,3 +150,8 @@ test('releasesAskGitHubOnceAnHourAndKeepLastGoodList', async () => {
     assert.equal(calls, 2);
   } finally { globalThis.fetch = real; }
 });
+
+test('chatOpensAt1000PhonesADay', withGitHub(async () => {
+  assert.equal((await (await handle(new Request('https://w/update'), env(), fakeSql([{ m: 999 }]))).json()).chat, false);
+  assert.equal((await (await handle(new Request('https://w/update'), env(), fakeSql([{ m: 1000 }]))).json()).chat, true);
+}));

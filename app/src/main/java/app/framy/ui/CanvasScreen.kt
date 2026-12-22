@@ -83,7 +83,8 @@ fun TabTopBar(title: String, onChat: () -> Unit, onSettings: () -> Unit, extra: 
         title = { Text(title, fontSize = 22.sp) },
         actions = {
             extra()
-            IconButton(onClick = onChat) { Icon(painterResource(R.drawable.ic_chat), contentDescription = "Global chat") }
+            // hidden until Framy has 1,000 phones a day (the Worker decides); the developer key always shows it
+            if (app.framy.Prefs.chatOpen || app.framy.Secrets.has("adminKey")) IconButton(onClick = onChat) { Icon(painterResource(R.drawable.ic_chat), contentDescription = "Global chat") }
             IconButton(onClick = onSettings) { Icon(painterResource(R.drawable.ic_settings), contentDescription = "Settings") }
         },
     )

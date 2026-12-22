@@ -41,7 +41,10 @@ object Updates {
         c.connectTimeout = 10_000; c.readTimeout = 15_000
         return try {
             if (c.responseCode != 200) null
-            else parse(c.inputStream.bufferedReader().use { it.readText() })?.takeIf { newer(it.version, BuildConfig.VERSION_NAME) }
+            else c.inputStream.bufferedReader().use { it.readText() }.let { body ->
+                runCatching { Prefs.chatOpen = JSONObject(body).optBoolean("chat") }
+                parse(body)?.takeIf { newer(it.version, BuildConfig.VERSION_NAME) }
+            }
         } finally { c.disconnect() }
     }
 

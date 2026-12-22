@@ -33,7 +33,7 @@ email within seconds.
 - Company senders show their logo.
 
 **Also**
-- **Global chat:** a small public chat for Framy users, for bug reports and questions.
+- **Global chat:** a small public chat for Framy users. It appears once Framy has 1,000 phones in use on one day.
 - Themes: your wallpaper colours (Android 12+) or 5 soft colour presets, in light or
   dark mode.
 - Pull down to refresh.
