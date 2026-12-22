@@ -100,7 +100,7 @@ class BrowserActivity : ComponentActivity() {
                                 webViewClient = object : WebViewClient() {
                                     override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                                         val s = r.url.scheme?.lowercase()
-                                        if (isGoogle(r.url)) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(start))) }; finish(); return true } // a school's Google sign-in: Google refuses it here, so Chrome opens the page instead
+                                        if (r.isForMainFrame && isGoogle(r.url)) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(start))) }; finish(); return true } // a school's Google sign-in: Google refuses it here, so Chrome opens the page instead
                                         if (s == "http" || s == "https") return false
                                         if (s == "mailto" || s == "tel") openLink(v.context, r.url.toString()) // never intent:// or file://
                                         return true
@@ -127,13 +127,26 @@ class BrowserActivity : ComponentActivity() {
         }
     }
 
+    private fun forgetCookies(base: String) {
+        val cm = android.webkit.CookieManager.getInstance()
+        cm.getCookie(base)?.split(';')?.map { it.substringBefore('=').trim() }?.filter { it.isNotEmpty() }?.forEach {
+            cm.setCookie(base, "$it=; Max-Age=0; Path=/; Secure")
+        }
+    }
+
     /** Canvas pages: trade the token for a one-time sign-in link (GET /login/session_token). Anything else loads as is. */
     private fun load(w: WebView, url: String) {
         val base = Prefs.canvasBaseUrl
         if (base.isBlank() || !sameHost(url, base) || !Secrets.has("canvasToken")) { w.loadUrl(url); return }
         thread {
-            val signed = runCatching { CanvasApi.signInLink(url) }.getOrNull()
-            w.post { w.loadUrl(signed ?: url) }
+            val signed = runCatching { CanvasApi.signInLink(url) }
+                .onFailure { app.framy.Trail.add("canvas sign-in link failed: ${(it as? app.framy.canvas.CanvasException)?.fail ?: it.javaClass.simpleName}") }
+                .getOrNull()
+            w.post {
+                // a signed-out visit leaves Canvas cookies (with a stale return page) that undo the sign-in link: drop them first
+                if (signed != null) forgetCookies(base)
+                w.loadUrl(signed ?: url)
+            }
         }
     }
 }

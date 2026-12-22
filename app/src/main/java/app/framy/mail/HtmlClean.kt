@@ -37,6 +37,7 @@ object HtmlClean {
     fun fit(cleaned: String, nonce: String): String =
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
             "<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'nonce-$nonce'\">" +
+            "<style>img{max-width:100%!important;height:auto!important}</style>" + // Gmail's rule: a picture never runs off the screen
             cleaned.replace(VIEWPORT, "") +
             "<script nonce=\"$nonce\">(function(){function f(){var b=document.body;if(!b)return;b.style.zoom=1;" +
             "var w=document.documentElement.scrollWidth,v=window.innerWidth;if(w>v+1)b.style.zoom=v/w}" +
