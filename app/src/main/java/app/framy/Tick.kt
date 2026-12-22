@@ -32,6 +32,7 @@ object Tick {
         val mail = try { MailService.poll(ctx); "ok" } catch (e: Exception) { "failed (${e.javaClass.simpleName})" }
         val canvas = try { pollCanvas(ctx); "ok" } catch (e: Exception) { "failed (${e.javaClass.simpleName})" }
         Trail.add("check: mail $mail, canvas $canvas")
+        try { Updates.daily(ctx) } catch (e: Exception) { Trail.add("update check failed (${e.javaClass.simpleName})") }
     }
 
     private fun pollCanvas(ctx: Context) {

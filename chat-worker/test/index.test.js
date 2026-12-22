@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, cleanup } from '../src/index.js';
+import { handle, cleanup, dashboard } from '../src/index.js';
 
 // Fake Neon tagged-template sql: records each query's text and values, returns `rows`.
 function fakeSql(rows = []) {
@@ -87,4 +87,45 @@ test('cleanupQuery', async () => {
   const sql = fakeSql();
   await cleanup(sql);
   assert.match(sql.calls[0].text, /DELETE FROM comments WHERE created_at < now\(\) - interval '60 days' OR id NOT IN \(SELECT id FROM comments ORDER BY id DESC LIMIT 1000\)/);
+});
+
+const release = { tag_name: 'v0.4.0', body: 'notes', draft: false, prerelease: false, assets: [{ name: 'framy-v0.4.0.apk', browser_download_url: 'https://github.com/x.apk', download_count: 5 }] };
+const withGitHub = (fn) => async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify([release]));
+  try { await fn(); } finally { globalThis.fetch = real; }
+};
+
+test('autoUpdateCheckCountsOnce', withGitHub(async () => {
+  const sql = fakeSql();
+  const res = await handle(new Request('https://w/update?auto=1'), env(), sql);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { version: '0.4.0', apk: 'https://github.com/x.apk', notes: 'notes' });
+  assert.equal(sql.calls.length, 1);
+  assert.match(sql.calls[0].text, /INSERT INTO checkins/);
+}));
+
+test('manualUpdateCheckNotCounted', withGitHub(async () => {
+  const sql = fakeSql();
+  await handle(new Request('https://w/update'), env(), sql);
+  assert.equal(sql.calls.length, 0);
+}));
+
+test('dashboardNeedsAdminKey', async () => {
+  assert.equal((await handle(new Request('https://w/dashboard'), env(), fakeSql())).status, 401);
+  const bad = { authorization: 'Basic ' + btoa('me:wrong') };
+  assert.equal((await handle(new Request('https://w/dashboard', { headers: bad }), env(), fakeSql())).status, 401);
+});
+
+test('dashboardShowsCounts', withGitHub(async () => {
+  const ok = { authorization: 'Basic ' + btoa('me:k3y') };
+  const res = await handle(new Request('https://w/dashboard', { headers: ok }), env(), fakeSql([{ day: '2026-12-23', n: 7 }]));
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /<b>5<\/b>downloads/);
+  assert.match(html, /<b>7<\/b>phones today/);
+}));
+
+test('dashboardEscapes', () => {
+  assert.doesNotMatch(dashboard([{ day: '<x>', n: 1 }], []), /<x>/);
 });

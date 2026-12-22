@@ -1,4 +1,5 @@
-// Framy Global chat: a tiny public wall. Validates, rate-limits, stores in Neon. Never stores IPs.
+// Framy's Worker: the Global chat wall, the daily update check (also the active-phone count) and the owner dashboard.
+// Never stores IPs or any per-phone id.
 import { neon } from '@neondatabase/serverless';
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -41,7 +42,62 @@ export async function handle(request, env, sql) {
     return empty(204);
   }
 
+  if (path === '/update' && request.method === 'GET') {
+    // each phone checks once a day on its own (auto=1): checks per day ~= phones in use that day
+    if (new URL(request.url).searchParams.get('auto') === '1') {
+      await sql`INSERT INTO checkins (day, n) VALUES (current_date, 1) ON CONFLICT (day) DO UPDATE SET n = checkins.n + 1`;
+    }
+    const latest = (await releases(env))[0];
+    const apk = latest?.assets?.find((a) => a.name.endsWith('.apk'));
+    if (!latest || !apk) return json({ error: 'no release' }, 404);
+    return json({ version: latest.tag_name.replace(/^v/, ''), apk: apk.browser_download_url, notes: (latest.body || '').slice(0, 2000) });
+  }
+
+  if (path === '/dashboard' && request.method === 'GET') {
+    // browser login box; any user name, password = ADMIN_KEY
+    const auth = request.headers.get('authorization') || '';
+    const pass = auth.startsWith('Basic ') ? (atob(auth.slice(6)).split(':').slice(1).join(':')) : '';
+    if (!isAdmin(pass, env.ADMIN_KEY)) return new Response('login required', { status: 401, headers: { 'www-authenticate': 'Basic realm="Framy"' } });
+    const days = await sql`SELECT day::text AS day, n FROM checkins ORDER BY day DESC LIMIT 30`;
+    return new Response(dashboard(days, await releases(env)), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+
   return empty(404);
+}
+
+const REPO = 'Beelzebub536/framy';
+
+/** Newest first. Cached an hour so phones never hit GitHub's rate limit. */
+async function releases(env) {
+  const url = `https://api.github.com/repos/${REPO}/releases?per_page=100`;
+  const cache = globalThis.caches?.default;
+  let res = cache && await cache.match(url);
+  if (!res) {
+    const headers = { 'user-agent': 'framy-worker', accept: 'application/vnd.github+json' };
+    if (env.GITHUB_TOKEN) headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
+    const r = await fetch(url, { headers });
+    if (!r.ok) return [];
+    res = new Response(await r.text(), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=3600' } });
+    if (cache) await cache.put(url, res.clone());
+  }
+  return (await res.json()).filter((r) => !r.draft && !r.prerelease);
+}
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+export function dashboard(days, rels) {
+  const downloads = rels.map((r) => ({ tag: r.tag_name, n: r.assets.filter((a) => a.name.endsWith('.apk')).reduce((t, a) => t + a.download_count, 0) }));
+  const total = downloads.reduce((t, d) => t + d.n, 0);
+  const today = days[0]?.n ?? 0;
+  const month = Math.max(0, ...days.map((d) => d.n));
+  const rows = (list, f) => list.map(f).join('');
+  return `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Framy dashboard</title>
+<style>body{font:16px system-ui;margin:24px;max-width:640px;color:#222}.k{display:flex;gap:12px;flex-wrap:wrap}.k div{background:#eef2f7;border-radius:12px;padding:12px 16px}
+.k b{display:block;font-size:28px}table{border-collapse:collapse;margin-top:16px;width:100%}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid #ddd}</style>
+<h1>Framy</h1><div class="k"><div><b>${total}</b>downloads</div><div><b>${today}</b>phones today</div><div><b>${month}</b>busiest day (30 days)</div></div>
+<p style="color:#666">Phones = update checks; each phone checks once a day. No ids or IPs are stored.</p>
+<table><tr><th>Day</th><th>Phones</th></tr>${rows(days, (d) => `<tr><td>${esc(d.day)}</td><td>${Number(d.n)}</td></tr>`)}</table>
+<table><tr><th>Release</th><th>Downloads</th></tr>${rows(downloads, (d) => `<tr><td>${esc(d.tag)}</td><td>${d.n}</td></tr>`)}</table>`;
 }
 
 export async function cleanup(sql) {

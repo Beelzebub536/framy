@@ -18,12 +18,14 @@ object Notify {
     const val PROBLEM_CANVAS = 1
     const val PROBLEM_MAIL = 2
     private const val TOKEN_EXPIRING = 6
+    private const val UPDATE = 9
     private const val SUMMARY_CANVAS = 4
     private const val SUMMARY_MAIL = 5
     const val MAIL = "mail_v2"
     const val CANVAS = "canvas_v2"
     const val REMINDERS = "reminders_v2"
     const val TOKEN = "token"
+    private const val UPDATES = "updates"
 
     fun channels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -37,6 +39,7 @@ object Notify {
             chimed(REMINDERS, "Due-date reminders", NotificationManager.IMPORTANCE_HIGH),
             chimed(TOKEN, "Token reminders", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel("problems", "Login problems", NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(UPDATES, "App updates", NotificationManager.IMPORTANCE_DEFAULT),
         ).forEach(nm::createNotificationChannel)
     }
 
@@ -93,6 +96,8 @@ object Notify {
 
     fun tokenExpiring(ctx: Context) = post(ctx, TOKEN_EXPIRING, TOKEN, "Your Canvas token expires tomorrow",
         "Get a new one so Framy keeps checking Canvas.", "settings", action = newTokenAction(ctx))
+
+    fun update(ctx: Context, version: String) = post(ctx, UPDATE, UPDATES, "Framy $version is ready", "Tap to update in Settings.", "settings")
 
     /** Opens the Canvas page where a new token is made. */
     private fun newTokenAction(ctx: Context): Notification.Action {

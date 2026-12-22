@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -236,6 +237,9 @@ fun SettingsScreen(onBack: () -> Unit) {
         Text("Your Canvas token and Gmail app password are encrypted on this phone. The token is sent only to Canvas. The app password is sent only to Gmail. Framy sends something only when you tap Post in Global chat or Send on a reply. Email images load from the sender's servers, with tracking pixels removed; you can turn that off above. Sender logos come from DuckDuckGo.",
             fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+        Section("Updates")
+        UpdateRow()
+
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Text("Framy ${BuildConfig.VERSION_NAME} · GPL-3.0", Modifier.clickable { taps++ }, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (taps >= 7 || Secrets.has("adminKey")) {
@@ -247,6 +251,35 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun UpdateRow() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var release by remember { mutableStateOf<app.framy.Updates.Release?>(null) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { release = withContext(Dispatchers.IO) { runCatching { app.framy.Updates.check(auto = false) }.getOrNull() } }
+    val r = release
+    Text(msg ?: if (r != null) "Framy ${r.version} is ready." else "Framy checks for updates once a day.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (r != null && r.notes.isNotBlank()) Text(r.notes.take(500), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Button(enabled = !busy, onClick = {
+        scope.launch {
+            busy = true
+            if (r == null) {
+                msg = "Checking…"
+                release = withContext(Dispatchers.IO) { runCatching { app.framy.Updates.check(auto = false) }.getOrNull() }
+                msg = if (release == null) "Framy is up to date." else null
+            } else {
+                msg = "Downloading…"
+                val apk = withContext(Dispatchers.IO) { runCatching { app.framy.Updates.download(ctx, r) }.getOrNull() }
+                if (apk == null) msg = "Download failed. Check your connection."
+                else { msg = "If Android asks, allow installs from Framy, then tap Update again."; app.framy.Updates.install(ctx, apk) }
+            }
+            busy = false
+        }
+    }) { Text(if (r == null) "Check now" else "Update to ${r.version}") }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

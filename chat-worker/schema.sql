@@ -6,3 +6,8 @@ CREATE TABLE IF NOT EXISTS comments (
   is_dev     boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS checkins (
+  day date PRIMARY KEY,
+  n   integer NOT NULL
+);
