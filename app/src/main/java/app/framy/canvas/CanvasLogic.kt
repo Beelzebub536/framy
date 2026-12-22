@@ -25,11 +25,10 @@ object CanvasLogic {
     fun formatDue(ms: Long, zone: ZoneId = ZoneId.systemDefault()): String =
         DUE_FMT.format(Instant.ofEpochMilli(ms).atZone(zone)).replace("am", "AM").replace("pm", "PM")
 
-    /** Minimal HTML -> plain text for previews and snippets. */
-    fun stripHtml(html: String): String = html
-        .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
+    /** Minimal HTML -> plain text for previews and snippets. Capped and bounded: crafted HTML can't make it quadratic. */
+    fun stripHtml(html: String): String = listOf("script", "style").fold(html.take(50_000), app.framy.mail.HtmlClean::dropPaired)
         .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), " ")
-        .replace(Regex("<[^>]+>"), "")
+        .replace(Regex("<[^>]{1,2000}>"), "")
         .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
         .replace("&quot;", "\"").replace("&#39;", "'").replace("&rsquo;", "'")
         .replace(Regex("\\s+"), " ").trim()

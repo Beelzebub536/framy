@@ -135,14 +135,14 @@ object MailService {
             (m as MimeMessage).messageID, m.getHeader("References")?.firstOrNull(), replyTo)
     }
 
-    private fun save(uid: Long, b: MailBody) = try {
+    internal fun save(uid: Long, b: MailBody) = try {
         val o = JSONObject().put("html", b.html).put("plain", b.plain).put("messageId", b.messageId).put("references", b.references).put("replyTo", b.replyTo)
             .put("attachments", JSONArray(b.attachments.map { JSONObject().put("name", it.first).put("size", it.second) }))
         bodies.mkdirs()
         val tmp = File(bodies, "$uid.tmp"); tmp.writeText(o.toString()); tmp.renameTo(File(bodies, "$uid.json"))
     } catch (e: Exception) { false } // a cache miss only costs a download
 
-    private fun cached(uid: Long): MailBody? = try {
+    internal fun cached(uid: Long): MailBody? = try {
         File(bodies, "$uid.json").takeIf { it.exists() }?.readText()?.let { JSONObject(it) }?.let { o ->
             fun str(k: String) = if (o.isNull(k)) null else o.getString(k)
             val a = o.getJSONArray("attachments")
@@ -197,7 +197,7 @@ object MailService {
     }
 
     private fun fetch(f: IMAPFolder, msgs: Array<Message>): List<MailItem> {
-        f.fetch(msgs, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE); add(UIDFolder.FetchProfileItem.UID); add("References") })
+        f.fetch(msgs, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE); add(FetchProfile.Item.CONTENT_INFO); add(UIDFolder.FetchProfileItem.UID); add("References") })
         return msgs.map { toItem(f, it) }
     }
 }

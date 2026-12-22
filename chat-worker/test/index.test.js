@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, cleanup, dashboard } from '../src/index.js';
+import { handle, cleanup, dashboard, releases, resetReleases } from '../src/index.js';
 
 // Fake Neon tagged-template sql: records each query's text and values, returns `rows`.
 function fakeSql(rows = []) {
@@ -9,7 +9,7 @@ function fakeSql(rows = []) {
   sql.calls = calls;
   return sql;
 }
-const env = (allow = true) => ({ ADMIN_KEY: 'k3y', POST_LIMIT: { limit: async () => ({ success: allow }) } });
+const env = (allow = true) => ({ ADMIN_KEY: 'k3y', POST_LIMIT: { limit: async () => ({ success: allow }) }, UPDATE_LIMIT: { limit: async () => ({ success: allow }) } });
 const post = (body, headers = {}) => new Request('https://w/comments', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...headers } });
 
 test('listReturnsNewest100', async () => {
@@ -91,6 +91,7 @@ test('cleanupQuery', async () => {
 
 const release = { tag_name: 'v0.4.0', body: 'notes', draft: false, prerelease: false, assets: [{ name: 'framy-v0.4.0.apk', browser_download_url: 'https://github.com/x.apk', download_count: 5 }] };
 const withGitHub = (fn) => async () => {
+  resetReleases();
   const real = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify([release]));
   try { await fn(); } finally { globalThis.fetch = real; }
@@ -128,4 +129,25 @@ test('dashboardShowsCounts', withGitHub(async () => {
 
 test('dashboardEscapes', () => {
   assert.doesNotMatch(dashboard([{ day: '<x>', n: 1 }], []), /<x>/);
+});
+
+test('rateLimitedCheckStillAnswersButNotCounted', withGitHub(async () => {
+  const sql = fakeSql();
+  const res = await handle(new Request('https://w/update?auto=1'), env(false), sql);
+  assert.equal(res.status, 200);
+  assert.equal(sql.calls.length, 0);
+}));
+
+test('releasesAskGitHubOnceAnHourAndKeepLastGoodList', async () => {
+  resetReleases();
+  const real = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return calls === 1 ? new Response(JSON.stringify([release])) : new Response('no', { status: 403 }); };
+  try {
+    assert.equal((await releases({}, 1_000_000)).length, 1);
+    assert.equal((await releases({}, 1_000_000 + 60_000)).length, 1);
+    assert.equal(calls, 1);
+    assert.equal((await releases({}, 1_000_000 + 3_700_000)).length, 1); // GitHub fails: last good list stays
+    assert.equal(calls, 2);
+  } finally { globalThis.fetch = real; }
 });

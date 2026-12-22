@@ -48,4 +48,27 @@ class HtmlCleanTest {
         assertTrue(out.contains("script-src 'nonce-abc'"))
         assertTrue(out.contains("<script nonce=\"abc\">"))
     }
+
+    @Test fun nestedTagsCannotReassemble() {
+        val out = HtmlClean.clean("<ifr<iframe>ame src=https://evil.example></iframe><fo<form>rm action=x>")
+        assertFalse(out.contains("iframe", ignoreCase = true)); assertFalse(out.contains("<form", ignoreCase = true))
+    }
+
+    @Test fun framesetRemoved() = assertFalse(HtmlClean.clean("<frameset><frame src=https://evil.example></frameset>").contains("frame"))
+
+    @Test fun cspBlocksEverythingButImagesStylesAndOurScript() {
+        val out = HtmlClean.fit("<p>x</p>", "n")
+        assertTrue(out.contains("default-src 'none'")); assertTrue(out.contains("form-action 'none'"))
+    }
+
+    @Test fun fitGoesAfterHeadNotBeforeDoctype() {
+        val out = HtmlClean.fit("<!DOCTYPE html><html><head><title>t</title></head><body>x</body></html>", "n")
+        assertTrue(out.startsWith("<!DOCTYPE html><html><head><meta name=\"viewport\""))
+    }
+
+    // quadratic regexes would take minutes on these; bounded ones take about a second
+    @Test(timeout = 10_000) fun craftedUnclosedTagsStayFast() {
+        HtmlClean.clean("<img".repeat(200_000) + " onx=\"".repeat(100_000) + " ".repeat(200_000) + "</script>" + "<script>".repeat(50_000))
+        app.framy.canvas.CanvasLogic.stripHtml("<".repeat(500_000) + "<style>".repeat(100_000))
+    }
 }

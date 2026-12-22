@@ -44,7 +44,9 @@ export async function handle(request, env, sql) {
 
   if (path === '/update' && request.method === 'GET') {
     // each phone checks once a day on its own (auto=1): checks per day ~= phones in use that day
-    if (new URL(request.url).searchParams.get('auto') === '1') {
+    // limit per IP: many phones can share one carrier IP, so it is generous; a flood still stops counting
+    const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+    if (new URL(request.url).searchParams.get('auto') === '1' && (await env.UPDATE_LIMIT.limit({ key: ip })).success) {
       await sql`INSERT INTO checkins (day, n) VALUES (current_date, 1) ON CONFLICT (day) DO UPDATE SET n = checkins.n + 1`;
     }
     const latest = (await releases(env))[0];
@@ -67,21 +69,22 @@ export async function handle(request, env, sql) {
 
 const REPO = 'Beelzebub536/framy';
 
-/** Newest first. Cached an hour so phones never hit GitHub's rate limit. */
-async function releases(env) {
-  const url = `https://api.github.com/repos/${REPO}/releases?per_page=100`;
-  const cache = globalThis.caches?.default;
-  let res = cache && await cache.match(url);
-  if (!res) {
-    const headers = { 'user-agent': 'framy-worker', accept: 'application/vnd.github+json' };
-    if (env.GITHUB_TOKEN) headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
-    const r = await fetch(url, { headers });
-    if (!r.ok) return [];
-    res = new Response(await r.text(), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=3600' } });
-    if (cache) await cache.put(url, res.clone());
-  }
-  return (await res.json()).filter((r) => !r.draft && !r.prerelease);
+// Kept in the Worker's memory: the Cache API does nothing on workers.dev. A failure keeps the last good list.
+// shortcut: memory is per Cloudflare isolate, so each isolate asks GitHub once an hour; set GITHUB_TOKEN if that ever hits the limit.
+let memo = { at: -Infinity, list: [] };
+
+/** Newest first. Asks GitHub at most once an hour (a failed ask is retried after 5 minutes). */
+export async function releases(env, now = Date.now()) {
+  if (now - memo.at < 3600_000) return memo.list;
+  const headers = { 'user-agent': 'framy-worker', accept: 'application/vnd.github+json' };
+  if (env.GITHUB_TOKEN) headers.authorization = `Bearer ${env.GITHUB_TOKEN}`;
+  const r = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, { headers }).catch(() => null);
+  if (!r?.ok) { memo.at = now - 3600_000 + 300_000; return memo.list; }
+  memo = { at: now, list: (await r.json()).filter((x) => !x.draft && !x.prerelease) };
+  return memo.list;
 }
+
+export const resetReleases = () => { memo = { at: -Infinity, list: [] }; };
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 

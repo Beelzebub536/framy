@@ -155,6 +155,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         }
         if (hasMail) TextButton(onClick = {
             Secrets.put("mailAddress", null); Secrets.put("mailPassword", null)
+            MailService.bodies.deleteRecursively(); java.io.File(ctx.cacheDir, "att").deleteRecursively() // saved emails and attachments go too
             Store.updateMail { app.framy.MailState() }; address = ""; hasMail = false; mailMsg = null
         }) { Text("Remove Gmail") }
 

@@ -173,6 +173,10 @@ fun MailDetail(item: MailItem, onReply: () -> Unit, onBack: () -> Unit) {
                         if (!ok) { Toast.makeText(ctx, "Couldn't download $name", Toast.LENGTH_SHORT).show(); return@launch }
                         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
                         val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
+                        // Framy may hold the install permission (for its own updates): never lend it to an emailed app
+                        if (type == "application/vnd.android.package-archive" || f.extension.lowercase() in setOf("apk", "apks", "xapk", "apkm")) {
+                            Toast.makeText(ctx, "Framy doesn't open app installers from email", Toast.LENGTH_LONG).show(); return@launch
+                        }
                         try { ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
                         catch (e: Exception) { Toast.makeText(ctx, "No app can open $name", Toast.LENGTH_SHORT).show() }
                     }

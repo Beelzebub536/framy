@@ -91,13 +91,12 @@ class TickReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Tick.arm(ctx.applicationContext) // re-arm first: a stuck tick must never stop the heartbeat
         val pending = goAsync()
-        val wl = ctx.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "framy:tick").apply { acquire(60_000) }
-        Thread {
-            try { Tick.run(ctx.applicationContext) } finally {
-                if (wl.isHeld) wl.release()
-                pending.finish()
-            }
-        }.start()
+        val wl = ctx.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "framy:tick").apply { acquire(55_000) }
+        val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        val finish = { if (done.compareAndSet(false, true)) { if (wl.isHeld) wl.release(); pending.finish() } }
+        // Android kills an app whose broadcast runs past ~60 s. Let go at 50 s: a slow check carries on (or resumes later) instead.
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(finish, 50_000)
+        Thread { try { Tick.run(ctx.applicationContext) } finally { finish() } }.start()
     }
 }
 

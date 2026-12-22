@@ -9,7 +9,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
@@ -20,7 +23,10 @@ import app.framy.mail.HtmlClean
 @SuppressLint("SetJavaScriptEnabled") // only the nonce script can run, see HtmlClean.fit
 @Composable
 fun EmailView(html: String, loadImages: Boolean) {
-    val clean = remember(html) { HtmlClean.fit(HtmlClean.clean(html), java.util.UUID.randomUUID().toString().replace("-", "")) }
+    // cleaned off the main thread: a crafted email can make the regexes take seconds, never an app freeze
+    val clean by produceState<String?>(null, html) {
+        value = withContext(Dispatchers.Default) { HtmlClean.fit(HtmlClean.clean(html), java.util.UUID.randomUUID().toString().replace("-", "")) }
+    }
     AndroidView(
         factory = { ctx ->
             WebView(ctx).apply {
@@ -41,9 +47,10 @@ fun EmailView(html: String, loadImages: Boolean) {
         update = {
             it.settings.blockNetworkLoads = !loadImages
             it.settings.loadsImagesAutomatically = loadImages
-            if (it.tag != clean to loadImages) {
-                it.tag = clean to loadImages
-                it.loadDataWithBaseURL(null, clean, "text/html", "utf-8", null)
+            val page = clean
+            if (page != null && it.tag != page to loadImages) {
+                it.tag = page to loadImages
+                it.loadDataWithBaseURL(null, page, "text/html", "utf-8", null)
             }
         },
         onRelease = { it.destroy() },

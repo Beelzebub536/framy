@@ -58,7 +58,7 @@ fun DetailScaffold(title: String, onBack: () -> Unit, content: @Composable () ->
     }) { pad -> Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() } }
 }
 
-private val TAG = Regex("<[a-zA-Z][^>]*>")
+private val TAG = Regex("<[a-zA-Z][^>]{0,2000}>") // bounded: unclosed "<a" runs stay linear
 
 /** Renders HTML (or plain text) with tappable links. No ImageGetter: remote images are never loaded. */
 @Composable

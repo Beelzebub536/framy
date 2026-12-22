@@ -46,7 +46,8 @@ import kotlin.concurrent.thread
 fun openLink(ctx: Context, url: String) {
     if (url.isBlank()) return
     val u = Uri.parse(url)
-    val external = u.scheme?.lowercase() !in setOf("http", "https") || isGoogle(u)
+    // plain http is blocked inside apps (cleartext), so only https stays in Framy
+    val external = u.scheme?.lowercase() != "https" || isGoogle(u)
     val intent = if (external) Intent(Intent.ACTION_VIEW, u) else Intent(ctx, BrowserActivity::class.java).setData(u)
     try { ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
 }
@@ -69,17 +70,19 @@ class BrowserActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val start = intent.data?.toString()?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return finish()
+        val start = intent.data?.toString()?.takeIf { it.startsWith("https://") } ?: return finish()
         setContent {
             FramyTheme {
                 var title by remember { mutableStateOf(Uri.parse(start).host ?: "") }
+                var host by remember { mutableStateOf(Uri.parse(start).host ?: "") }
                 var progress by remember { mutableIntStateOf(0) }
                 var canBack by remember { mutableStateOf(false) }
                 var view by remember { mutableStateOf<WebView?>(null) }
                 BackHandler(canBack) { view?.goBack() }
                 Scaffold(topBar = {
                     TopAppBar(
-                        title = { Text(title, fontSize = 18.sp, maxLines = 1) },
+                        // the real host is always shown: a page picks its own title, so the title alone can lie
+                        title = { Column { Text(title, fontSize = 18.sp, maxLines = 1); Text(host, fontSize = 12.sp, maxLines = 1) } },
                         navigationIcon = { IconButton(onClick = ::finish) { Icon(painterResource(R.drawable.ic_back), contentDescription = "Close") } },
                         actions = {
                             IconButton(onClick = { view?.url?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) {
@@ -101,11 +104,12 @@ class BrowserActivity : ComponentActivity() {
                                     override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                                         val s = r.url.scheme?.lowercase()
                                         if (r.isForMainFrame && isGoogle(r.url)) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(start))) }; finish(); return true } // a school's Google sign-in: Google refuses it here, so Chrome opens the page instead
-                                        if (s == "http" || s == "https") return false
+                                        if (s == "https") return false
+                                        if (s == "http" && r.isForMainFrame) { openLink(v.context, r.url.toString()); return true }
                                         if (s == "mailto" || s == "tel") openLink(v.context, r.url.toString()) // never intent:// or file://
                                         return true
                                     }
-                                    override fun doUpdateVisitedHistory(v: WebView, url: String?, isReload: Boolean) { canBack = v.canGoBack() }
+                                    override fun doUpdateVisitedHistory(v: WebView, url: String?, isReload: Boolean) { canBack = v.canGoBack(); host = url?.let { Uri.parse(it).host } ?: "" }
                                 }
                                 webChromeClient = object : WebChromeClient() {
                                     override fun onProgressChanged(v: WebView, p: Int) { progress = p }
@@ -116,7 +120,8 @@ class BrowserActivity : ComponentActivity() {
                                         return true
                                     }
                                 }
-                                setDownloadListener { url, _, _, _, _ -> openLink(context, url) }
+                                // files go to Android's downloader (with this page's cookies), never back into a browser screen
+                                setDownloadListener { url, ua, disposition, mime, _ -> download(url, ua, disposition, mime) }
                                 view = this
                                 load(this, start)
                             }
@@ -125,6 +130,18 @@ class BrowserActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun download(url: String, ua: String?, disposition: String?, mime: String?) {
+        if (!url.startsWith("https://")) return
+        val name = android.webkit.URLUtil.guessFileName(url, disposition, mime)
+        val req = android.app.DownloadManager.Request(Uri.parse(url)).setTitle(name).setMimeType(mime)
+            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .apply { android.webkit.CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }; ua?.let { addRequestHeader("User-Agent", it) } }
+        if (android.os.Build.VERSION.SDK_INT >= 29) req.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "Framy/$name")
+        else req.setDestinationInExternalFilesDir(this, android.os.Environment.DIRECTORY_DOWNLOADS, name)
+        runCatching { getSystemService(android.app.DownloadManager::class.java).enqueue(req) }
+            .onSuccess { android.widget.Toast.makeText(this, "Downloading $name", android.widget.Toast.LENGTH_SHORT).show() }
     }
 
     private fun forgetCookies(base: String) {
