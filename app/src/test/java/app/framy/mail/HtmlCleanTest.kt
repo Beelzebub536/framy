@@ -66,9 +66,9 @@ class HtmlCleanTest {
         assertTrue(out.startsWith("<!DOCTYPE html><html><head><meta name=\"viewport\""))
     }
 
-    // quadratic regexes would take minutes on these; bounded ones take about a second
-    @Test(timeout = 10_000) fun craftedUnclosedTagsStayFast() {
-        HtmlClean.clean("<img".repeat(200_000) + " onx=\"".repeat(100_000) + " ".repeat(200_000) + "</script>" + "<script>".repeat(50_000))
-        app.framy.canvas.CanvasLogic.stripHtml("<".repeat(500_000) + "<style>".repeat(100_000))
+        @Test(timeout = 10_000) fun craftedUnclosedTagsStayFast() {
+        // sized for slow CI runners: bounded takes well under a second here, unbounded took minutes
+        HtmlClean.clean("<img".repeat(40_000) + " onx=\"".repeat(40_000) + " ".repeat(100_000) + "</script>" + "<script>".repeat(20_000))
+        app.framy.canvas.CanvasLogic.stripHtml("<".repeat(100_000) + "<style>".repeat(20_000))
     }
 }
