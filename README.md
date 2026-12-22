@@ -26,8 +26,8 @@ email within seconds.
 - A reminder one day before your Canvas token expires.
 
 **Gmail**
-- New mail arrives within seconds.
-- Emails look like they do in Gmail, with tracking pixels removed.
+- New mail shows up within about 10 minutes, with no ongoing notification.
+- Emails open instantly and fit your phone like in Gmail, with tracking pixels removed.
 - Reply to the sender from inside the app.
 - Hide senders you don't want to see, or block their images.
 - Company senders show their logo.
@@ -37,13 +37,16 @@ email within seconds.
 - Themes: your wallpaper colours (Android 12+) or 5 soft colour presets, in light or
   dark mode.
 - Pull down to refresh.
+- Links open in Framy's own browser. Canvas opens there already signed in.
+- Checks for a new version once a day; update with one tap in Settings.
+- Settings → **What happened** shows when Framy checked and why Android stopped it.
 
 **What Framy never does**
 - It never posts, submits or replies on Canvas, and never marks anything read there.
   It only reads.
 - It never marks Gmail messages as read, moves them or deletes them.
 - It sends something only when you tap **Send** on an email reply or **Post** in
-  Global chat.
+  Global chat, plus one update check a day (see Privacy).
 
 ## Install
 
@@ -94,16 +97,10 @@ stop apps in the background. Two settings stop that:
 
 Without step 2, swiping Framy away from recent apps stops it until you open it again.
 
-### 4. Hide the "Mail is live" notification (optional)
-
-Android requires a notification for any app that stays connected. To hide it,
-long-press **Mail is live** → turn off **Keeping mail instant**, or tap **Hide this**
-on the notification. Framy keeps running and mail still arrives instantly.
-
 ### Done
 
-You're set up when the Canvas tab shows your courses and the Mail tab shows a green
-**Live** pill. Send yourself an email: it should notify within about 10 seconds.
+You're set up when the Canvas tab shows your courses and the Mail tab shows your
+latest emails. Send yourself an email: it should notify within about 10 minutes.
 
 ## Troubleshooting
 
@@ -111,7 +108,7 @@ You're set up when the Canvas tab shows your courses and the Mail tab shows a gr
 |---|---|
 | "Canvas rejected your token" | It expired or was deleted. Make a new one (step 1) and paste it. |
 | "Gmail rejected your app password" | Make a new app password (step 2). Changing your Google password deletes old app passwords. |
-| No notifications after swiping Framy away | Do step 3, especially auto-start and locking Framy in recent apps. |
+| No notifications after swiping Framy away | Do step 3, especially auto-start and locking Framy in recent apps. Settings → **What happened** shows why it stopped. |
 | Mail is slow at night | Settings → **Allow background**. |
 | "Hidden for this course" | The teacher turned that section off. The Canvas app can't show it either. |
 | Notification sound | Settings → **Notification sounds** → Mail, Canvas or Reminders. |
@@ -129,6 +126,12 @@ You're set up when the Canvas tab shows your courses and the Mail tab shows a gr
   only, never your address or your emails.
 - Global chat stores your chosen name, a random 4-character tag and your message. No
   IP addresses are stored. Messages are deleted after 60 days.
+- Once a day Framy asks Framy's server whether a new version exists. The server adds 1
+  to that day's count (that's how the developer knows roughly how many phones use
+  Framy) and stores nothing else: no id, no IP address.
+- The in-app browser keeps its own sign-ins, separate from Chrome. Canvas pages open
+  signed in through a one-time link that your token asks Canvas for; your password is
+  never typed or stored by Framy.
 - There are no analytics, no ads and no trackers.
 
 ## Check that an APK is genuine
@@ -145,10 +148,11 @@ gh attestation verify framy-v0.3.0.apk --repo Beelzebub536/framy
 
 - Kotlin and Jetpack Compose, Material 3. minSdk 26, targetSdk 35.
 - No Retrofit, Room or Hilt. The only libraries are AndroidX, Compose and JavaMail.
-- Canvas is polled with read-only `GET`s every 6–10 minutes. Gmail uses one IMAP IDLE
-  connection, held by a foreground service.
-- `chat-worker/` is the Global chat server: a Cloudflare Worker on a Neon Postgres
-  database.
+- One inexact alarm every 6–10 minutes polls Canvas (read-only `GET`s) and Gmail (one
+  short read-only IMAP connection). No foreground service. Email bodies are cached when
+  they arrive.
+- `chat-worker/` is the Cloudflare Worker (Neon Postgres): Global chat, `/update` (the
+  daily check and phone count) and `/dashboard` (owner only, password = `ADMIN_KEY`).
 
 Build and test:
 

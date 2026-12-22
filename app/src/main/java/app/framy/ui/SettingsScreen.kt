@@ -235,7 +235,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         }
 
         Section("Privacy")
-        Text("Your Canvas token and Gmail app password are encrypted on this phone. The token is sent only to Canvas. The app password is sent only to Gmail. Framy sends something only when you tap Post in Global chat or Send on a reply. Email images load from the sender's servers, with tracking pixels removed; you can turn that off above. Sender logos come from DuckDuckGo.",
+        Text("Your Canvas token and Gmail app password are encrypted on this phone. The token is sent only to Canvas. The app password is sent only to Gmail. Framy sends something only when you tap Post in Global chat or Send on a reply, plus one update check a day that only adds 1 to a daily count. Email images load from the sender's servers, with tracking pixels removed; you can turn that off above. Sender logos come from DuckDuckGo.",
             fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Section("Updates")

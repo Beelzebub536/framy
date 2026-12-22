@@ -224,10 +224,10 @@ Your friends do only this part.
 
 **Battery:**
 
-- [ ] 8. Scroll to **Keep mail instant** → **Allow background** → **Allow**.
+- [ ] 8. Scroll to **Keep Framy running** → **Allow background** → **Allow**.
 
-✅ **Done when:** the Canvas tab shows your courses and the Mail tab shows a green
-**Live** pill. Send yourself an email: it should notify within about 10 seconds.
+✅ **Done when:** the Canvas tab shows your courses and the Mail tab shows your
+latest emails. Send yourself an email: it should notify within about 10 minutes.
 
 ---
 
