@@ -171,7 +171,7 @@ fun MailDetail(item: MailItem, onReply: () -> Unit, onBack: () -> Unit) {
                         val f = File(ctx.cacheDir, "att/${item.uid}/${name.replace('/', '_')}")
                         val ok = withContext(Dispatchers.IO) { runCatching { if (!f.exists()) MailService.saveAttachment(item.uid, name, f) }.isSuccess }
                         if (!ok) { Toast.makeText(ctx, "Couldn't download $name", Toast.LENGTH_SHORT).show(); return@launch }
-                        val uri = FileProvider.getUriForFile(ctx, "app.framy.files", f)
+                        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
                         val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "*/*"
                         try { ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
                         catch (e: Exception) { Toast.makeText(ctx, "No app can open $name", Toast.LENGTH_SHORT).show() }

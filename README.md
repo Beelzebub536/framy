@@ -67,12 +67,27 @@ Framy opens on Settings the first time.
 
 ### 1. Canvas
 
-1. In a browser, sign in to Canvas and go to **Account → Settings → + New Access Token**.
-2. Purpose: `Framy`. Pick the furthest expiry date your university allows (at NSU it's
-   30 days). Tap **Generate Token** and copy it.
-3. In Framy, check that the **Canvas address** is your university's, paste the token,
-   and tap **Save token**.
-4. Framy reads the token's expiry date from Canvas. If Canvas doesn't say, Framy asks
+1. In Framy, open **Settings**, check that the **Canvas address** is your university's,
+   and tap **Get a token**. Your Canvas settings page opens (in Chrome if your school
+   signs in with Google).
+
+   <img src="docs/img/framy-settings.png" width="300" alt="Framy Settings: Canvas address, Access token, Save token and Get a token">
+
+2. Signed in to Canvas, you're on **Account → Settings**.
+
+   <img src="docs/img/token-1-settings.png" width="200" alt="Canvas sidebar with Account and Settings selected">
+
+3. Scroll down to **Approved Integrations** and tap **+ New Access Token**.
+
+   <img src="docs/img/token-2-new.png" width="360" alt="The New Access Token button">
+
+4. Purpose: `Framy`. Pick the furthest expiry date allowed (at NSU it's 30 days).
+   Tap **Generate Token** and copy the token.
+
+   <img src="docs/img/token-3-dialog.png" width="360" alt="New Access Token dialog with Purpose, Expiration date and Generate Token">
+
+5. Back in Framy, paste the token and tap **Save token**.
+6. Framy reads the token's expiry date from Canvas. If Canvas doesn't say, Framy asks
    you for the date. You'll get a reminder the day before it expires.
 
 ### 2. Gmail
@@ -113,6 +128,13 @@ latest emails. Send yourself an email: it should notify within about 10 minutes.
 | "Hidden for this course" | The teacher turned that section off. The Canvas app can't show it either. |
 | Notification sound | Settings → **Notification sounds** → Mail, Canvas or Reminders. |
 | Global chat unavailable | The chat server is down or you're offline. Pull down to retry. |
+
+### Settings → What happened
+
+Shows each check and why Android stopped Framy. "force-stopped" means the phone killed
+it (usually swiping it away): do step 3.
+
+<img src="docs/img/framy-log.png" width="300" alt="The What happened log: checks and why Android stopped Framy">
 
 ## Privacy
 

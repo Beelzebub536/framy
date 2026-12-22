@@ -29,8 +29,8 @@ object Tick {
     @Synchronized fun run(ctx: Context) {
         Trail.tick(ctx)
         if (ctx.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork == null) { Trail.add("check skipped: offline"); return } // keep the radio and CPU idle
-        val mail = try { MailService.poll(ctx); "ok" } catch (e: Exception) { "failed (${e.javaClass.simpleName})" }
-        val canvas = try { pollCanvas(ctx); "ok" } catch (e: Exception) { "failed (${e.javaClass.simpleName})" }
+        val mail = if (!MailService.configured()) "off" else try { MailService.poll(ctx); "ok" } catch (e: Exception) { "failed (${e.javaClass.simpleName})" }
+        val canvas = if (!Secrets.has("canvasToken")) "off" else try { pollCanvas(ctx); "ok" } catch (e: Exception) { "failed (${e.javaClass.simpleName})" }
         Trail.add("check: mail $mail, canvas $canvas")
         try { Updates.daily(ctx) } catch (e: Exception) { Trail.add("update check failed (${e.javaClass.simpleName})") }
     }

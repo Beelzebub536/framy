@@ -46,12 +46,13 @@ import kotlin.concurrent.thread
 fun openLink(ctx: Context, url: String) {
     if (url.isBlank()) return
     val u = Uri.parse(url)
-    val host = u.host?.lowercase() ?: ""
-    // Google refuses sign-in inside embedded browsers, so its account pages go to the real browser
-    val external = u.scheme?.lowercase() !in setOf("http", "https") || host == "google.com" || host.endsWith(".google.com")
+    val external = u.scheme?.lowercase() !in setOf("http", "https") || isGoogle(u)
     val intent = if (external) Intent(Intent.ACTION_VIEW, u) else Intent(ctx, BrowserActivity::class.java).setData(u)
     try { ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
 }
+
+/** Google refuses sign-in inside embedded browsers, so its pages always go to the real browser. */
+private fun isGoogle(u: Uri) = (u.host?.lowercase() ?: "").let { it == "google.com" || it.endsWith(".google.com") }
 
 /**
  * Framy's in-app browser. Its cookies are Framy's own (not Chrome's). Canvas pages open signed in:
@@ -99,6 +100,7 @@ class BrowserActivity : ComponentActivity() {
                                 webViewClient = object : WebViewClient() {
                                     override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                                         val s = r.url.scheme?.lowercase()
+                                        if (isGoogle(r.url)) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(start))) }; finish(); return true } // a school's Google sign-in: Google refuses it here, so Chrome opens the page instead
                                         if (s == "http" || s == "https") return false
                                         if (s == "mailto" || s == "tel") openLink(v.context, r.url.toString()) // never intent:// or file://
                                         return true

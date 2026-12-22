@@ -40,6 +40,11 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        debug {
+            applicationIdSuffix = ".debug" // installs beside the real app, never touching its data
+            resValue("string", "app_name", "Framy debug")
+        }
+        release { resValue("string", "app_name", "Framy") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
