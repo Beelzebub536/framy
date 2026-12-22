@@ -35,9 +35,7 @@ class SmokeTest {
         rule.onNodeWithText("Courses").performClick()
         rule.onNodeWithText("Updates").performClick()
         rule.onNodeWithText("Mail").performClick()
-        rule.onNodeWithContentDescription("Global chat").performClick()
-        rule.onNodeWithText("Global chat").assertExists()
-        pressBack()
+        rule.onNodeWithContentDescription("Global chat").assertDoesNotExist() // hidden until 1,000 phones a day
         rule.onNodeWithContentDescription("Settings").performClick()
         rule.onNodeWithText("Settings").assertExists()
         pressBack()
