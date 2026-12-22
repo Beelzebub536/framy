@@ -12,7 +12,9 @@ class FramyApp : Application() {
         super.onCreate()
         Prefs.init(this)
         Secrets.init(this)
+        Trail.init(this)
         Store.init(filesDir)
+        app.framy.mail.MailService.bodies = java.io.File(cacheDir, "bodies")
         Notify.channels(this)
         Tick.arm(this)
     }

@@ -40,4 +40,12 @@ class HtmlCleanTest {
     @Test(timeout = 2000) fun manyUnclosedTagsStayFast() {
         HtmlClean.clean("<form>x".repeat(20_000) + "<img src=a.png>".repeat(2_000))
     }
+
+    @Test fun fitUsesPhoneWidthAndOnlyOurScript() {
+        val out = HtmlClean.fit("<meta name='viewport' content='width=600'><p>x</p>", "abc")
+        assertFalse(out.contains("width=600"))
+        assertTrue(out.contains("width=device-width"))
+        assertTrue(out.contains("script-src 'nonce-abc'"))
+        assertTrue(out.contains("<script nonce=\"abc\">"))
+    }
 }

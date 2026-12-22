@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import android.os.SystemClock
-import android.util.Log
 import app.framy.canvas.CanvasApi
 import app.framy.canvas.CanvasException
 import app.framy.canvas.CanvasLogic
@@ -15,7 +14,7 @@ import app.framy.canvas.Fail
 import app.framy.canvas.TokenExpiry
 import app.framy.mail.MailService
 
-/** The ~10-minute heartbeat: renews mail IDLE, polls Canvas, fires reminders. */
+/** The ~10-minute heartbeat: checks mail and Canvas, fires reminders. */
 object Tick {
     // Inexact alarms fire within [interval, 1.75 x interval]; 6 min lands each tick at ~6-10.5 min (spec: ~10).
     private const val INTERVAL = 6 * 60_000L
@@ -28,13 +27,15 @@ object Tick {
 
     /** Blocking; call off the main thread. Never throws. */
     @Synchronized fun run(ctx: Context) {
-        try { MailService.renew(ctx) } catch (e: Exception) { Log.w("Framy", "mail renew: ${e.message}") }
-        try { pollCanvas(ctx) } catch (e: Exception) { Log.w("Framy", "canvas tick: ${e.message}") }
+        Trail.tick(ctx)
+        if (ctx.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork == null) { Trail.add("check skipped: offline"); return } // keep the radio and CPU idle
+        val mail = try { MailService.poll(ctx); "ok" } catch (e: Exception) { "failed (${e.javaClass.simpleName})" }
+        val canvas = try { pollCanvas(ctx); "ok" } catch (e: Exception) { "failed (${e.javaClass.simpleName})" }
+        Trail.add("check: mail $mail, canvas $canvas")
     }
 
     private fun pollCanvas(ctx: Context) {
         if (!Secrets.has("canvasToken") || Store.canvas.value.tokenRejected) return
-        if (ctx.getSystemService(android.net.ConnectivityManager::class.java).activeNetwork == null) return // offline: keep the radio and CPU idle
         val now = System.currentTimeMillis()
         try {
             val courses = CanvasApi.courses()
@@ -68,7 +69,7 @@ object Tick {
             if (e.fail is Fail.TokenRejected) {
                 Store.updateCanvas { it.copy(tokenRejected = true) }
                 Notify.problem(ctx, Notify.PROBLEM_CANVAS, "Canvas token rejected. Paste a new one in Settings.")
-            } else Log.w("Framy", "canvas: ${e.fail}")
+            } else throw e // Tick.run logs it to the Trail
         }
     }
 }
@@ -103,6 +104,5 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return // ignore spoofed broadcasts
         Tick.arm(ctx.applicationContext)
-        MailService.start(ctx.applicationContext)
     }
 }

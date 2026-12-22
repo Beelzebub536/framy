@@ -17,7 +17,6 @@ import app.framy.ui.MainActivity
 object Notify {
     const val PROBLEM_CANVAS = 1
     const val PROBLEM_MAIL = 2
-    const val RUNNING = 3
     private const val TOKEN_EXPIRING = 6
     private const val SUMMARY_CANVAS = 4
     private const val SUMMARY_MAIL = 5
@@ -25,11 +24,10 @@ object Notify {
     const val CANVAS = "canvas_v2"
     const val REMINDERS = "reminders_v2"
     const val TOKEN = "token"
-    const val RUNNING_CHANNEL = "running"
 
     fun channels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        listOf("canvas", "mail", "reminders").forEach(nm::deleteNotificationChannel) // v0.1 channels had no chime; Android never lets a channel's sound change
+        listOf("canvas", "mail", "reminders", "running").forEach(nm::deleteNotificationChannel) // old channels: v0.1 had no chime (sound can't change); "running" left with the live mail service
         val chime = Uri.parse("android.resource://${ctx.packageName}/${R.raw.framy_chime}")
         val audio = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         fun chimed(id: String, name: String, importance: Int) = NotificationChannel(id, name, importance).apply { setSound(chime, audio); enableVibration(true) }
@@ -39,7 +37,6 @@ object Notify {
             chimed(REMINDERS, "Due-date reminders", NotificationManager.IMPORTANCE_HIGH),
             chimed(TOKEN, "Token reminders", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel("problems", "Login problems", NotificationManager.IMPORTANCE_HIGH),
-            NotificationChannel(RUNNING_CHANNEL, "Keeping mail instant", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) },
         ).forEach(nm::createNotificationChannel)
     }
 
@@ -102,14 +99,5 @@ object Notify {
         val page = Intent(Intent.ACTION_VIEW, Uri.parse(Prefs.canvasBaseUrl + "/profile/settings")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pi = PendingIntent.getActivity(ctx, 8, page, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Action.Builder(null, "Get a new token", pi).build()
-    }
-
-    fun runningNotification(ctx: Context): Notification {
-        val hide = PendingIntent.getActivity(ctx, 7, channelSettings(ctx, RUNNING_CHANNEL), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notification.Builder(ctx, RUNNING_CHANNEL)
-            .setSmallIcon(R.drawable.ic_notify).setContentTitle("Mail is live")
-            .setContentText("Keeps one connection to Gmail open so new mail arrives instantly.")
-            .addAction(Notification.Action.Builder(null, "Hide this", hide).build())
-            .setContentIntent(open(ctx, "tab:mail")).setOngoing(true).build()
     }
 }

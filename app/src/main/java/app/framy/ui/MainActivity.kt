@@ -29,16 +29,20 @@ import app.framy.mail.MailService
 /** Tiny string-route stack: "tab:canvas" | "tab:calendar" | "tab:messages" | "tab:mail" | "canvas:<id>" | "planner:<key>" | "course:<id>[/section]" | "mail:<uid>" | "chat" | "settings". */
 class MainActivity : ComponentActivity() {
     private val pending = mutableStateOf<String?>(null)
+    private companion object { var lastCheck = 0L }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         pending.value = intent.getStringExtra("open")
-        MailService.start(applicationContext) // retry here: background starts can be refused
         setContent { FramyTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { App() } } }
     }
 
-    override fun onStart() { super.onStart(); app.framy.FramyApp.visible = true }
+    override fun onStart() {
+        super.onStart(); app.framy.FramyApp.visible = true
+        // opening the app checks right away instead of waiting for the next tick
+        if (System.currentTimeMillis() - lastCheck > 60_000) { lastCheck = System.currentTimeMillis(); kotlin.concurrent.thread { app.framy.Tick.run(applicationContext) } }
+    }
     override fun onStop() { app.framy.FramyApp.visible = false; super.onStop() }
 
     override fun onNewIntent(intent: Intent) {

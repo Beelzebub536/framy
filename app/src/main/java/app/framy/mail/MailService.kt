@@ -1,14 +1,6 @@
 package app.framy.mail
 
-import android.app.Service
 import android.content.Context
-import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.net.ConnectivityManager
-import android.net.Network
-import android.os.Build
-import android.os.IBinder
-import android.util.Log
 import app.framy.MailItem
 import app.framy.Notify
 import app.framy.Secrets
@@ -16,8 +8,8 @@ import app.framy.Store
 import com.sun.mail.imap.IMAPFolder
 import java.io.File
 import java.util.Properties
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
+import org.json.JSONArray
+import org.json.JSONObject
 import javax.mail.AuthenticationFailedException
 import javax.mail.FetchProfile
 import javax.mail.Folder
@@ -34,220 +26,65 @@ data class MailBody(
     val messageId: String?, val references: String?, val replyTo: String?,
 )
 
-/** Holds ONE read-only IMAP IDLE connection to Gmail's INBOX so new mail notifies within seconds. */
-class MailService : Service() {
-    companion object {
-        private const val HOST = "imap.gmail.com"
-        private const val FIRST_RUN_LIST = 20
+/** Checks Gmail's INBOX read-only on each tick (~6-10 min): no open connection, no ongoing notification. */
+object MailService {
+    private const val HOST = "imap.gmail.com"
+    private const val FIRST_RUN_LIST = 20
+    private const val CACHED_BODIES = 100
+    /** Bodies saved when mail arrives, so opening an email needs no Gmail login. Set in FramyApp. */
+    lateinit var bodies: File
 
-        @Volatile private var folder: IMAPFolder? = null
-        @Volatile private var imap: javax.mail.Store? = null
-        /** The one live IMAP loop. A loop keeps going only while it is `current`, so a stop+start can never leave two. */
-        @Volatile private var current: Thread? = null
-        @Volatile private var kick = false
-        private val lock = Object()
+    /** One-off login check for Settings. True if Gmail accepts this address + app password. */
+    fun testLogin(address: String, password: String): Boolean = try {
+        session().getStore("imaps").apply { connect(HOST, 993, address, password) }.close(); true
+    } catch (e: Exception) { false }
 
-        /** One-off login check for Settings. True if Gmail accepts this address + app password. */
-        fun testLogin(address: String, password: String): Boolean = try {
-            session(idle = false).getStore("imaps").apply { connect(HOST, 993, address, password) }.close(); true
-        } catch (e: Exception) { false }
+    private const val SMTP_HOST = "smtp.gmail.com"
 
-        private const val SMTP_HOST = "smtp.gmail.com"
+    private fun smtpSession() = Session.getInstance(Properties().apply {
+        put("mail.smtps.connectiontimeout", "20000")
+        put("mail.smtps.timeout", "30000")
+        put("mail.smtps.ssl.checkserveridentity", "true")
+        put("mail.smtps.auth", "true")
+    })
 
-        private fun smtpSession() = Session.getInstance(Properties().apply {
-            put("mail.smtps.connectiontimeout", "20000")
-            put("mail.smtps.timeout", "30000")
-            put("mail.smtps.ssl.checkserveridentity", "true")
-            put("mail.smtps.auth", "true")
-        })
+    /** Login check for sending. Sends nothing. */
+    fun testSend(address: String, password: String): Boolean = try {
+        smtpSession().getTransport("smtps").apply { connect(SMTP_HOST, 465, address, password) }.close(); true
+    } catch (e: Exception) { false }
 
-        /** Login check for sending. Sends nothing. */
-        fun testSend(address: String, password: String): Boolean = try {
-            smtpSession().getTransport("smtps").apply { connect(SMTP_HOST, 465, address, password) }.close(); true
-        } catch (e: Exception) { false }
-
-        /** Sends one plain-text reply. Never touches the IMAP state: a refused send must not stop instant mail. */
-        fun sendReply(to: String, subject: String, body: String, inReplyTo: String?, references: String?) {
-            val address = Secrets.get("mailAddress") ?: throw javax.mail.AuthenticationFailedException("no address")
-            val password = Secrets.get("mailPassword") ?: throw javax.mail.AuthenticationFailedException("no password")
-            val session = smtpSession()
-            val msg = MimeMessage(session).apply {
-                setFrom(InternetAddress(address))
-                setRecipients(Message.RecipientType.TO, InternetAddress.parse(to))
-                setSubject(subject, "UTF-8")
-                setText(body, "UTF-8")
-                inReplyTo?.let { setHeader("In-Reply-To", it) }
-                references?.let { setHeader("References", it) }
-            }
-            session.getTransport("smtps").use { t -> t.connect(SMTP_HOST, 465, address, password); msg.saveChanges(); t.sendMessage(msg, msg.allRecipients) }
+    /** Sends one plain-text reply. Never touches the IMAP state: a refused send must not stop instant mail. */
+    fun sendReply(to: String, subject: String, body: String, inReplyTo: String?, references: String?) {
+        val address = Secrets.get("mailAddress") ?: throw javax.mail.AuthenticationFailedException("no address")
+        val password = Secrets.get("mailPassword") ?: throw javax.mail.AuthenticationFailedException("no password")
+        val session = smtpSession()
+        val msg = MimeMessage(session).apply {
+            setFrom(InternetAddress(address))
+            setRecipients(Message.RecipientType.TO, InternetAddress.parse(to))
+            setSubject(subject, "UTF-8")
+            setText(body, "UTF-8")
+            inReplyTo?.let { setHeader("In-Reply-To", it) }
+            references?.let { setHeader("References", it) }
         }
+        session.getTransport("smtps").use { t -> t.connect(SMTP_HOST, 465, address, password); msg.saveChanges(); t.sendMessage(msg, msg.allRecipients) }
+    }
 
-        fun configured() = Secrets.has("mailAddress") && Secrets.has("mailPassword")
 
-        fun start(ctx: Context) {
-            if (!configured() || Store.mail.value.authRejected) return
-            try { ctx.startForegroundService(Intent(ctx, MailService::class.java)) }
-            catch (e: Exception) { Log.w("Framy", "mail service start refused: ${e.message}") } // background-start limits; app open retries
-        }
+    fun configured() = Secrets.has("mailAddress") && Secrets.has("mailPassword")
 
-        fun stop(ctx: Context) { ctx.stopService(Intent(ctx, MailService::class.java)) }
-
-        /** Called every tick: break IDLE so the connection is proven alive (or reconnect if it is dead). */
-        fun renew(ctx: Context) {
-            if (!configured()) return
-            if (current?.isAlive != true) { start(ctx); return }
-            val f = folder
-            if (f != null && f.isOpen) {
-                val ex = Executors.newSingleThreadExecutor()
-                val probe = ex.submit { f.messageCount } // any command ends IDLE; the loop re-syncs and re-IDLEs
-                try { probe.get(30, TimeUnit.SECONDS) } catch (e: Exception) {
-                    Log.w("Framy", "mail renew failed, reconnecting: ${e.message}")
-                    // Never close on the tick thread: closing a half-open IDLE can block forever.
-                    val s2 = imap
-                    Thread { try { f.forceClose() } catch (_: Exception) {}; try { s2?.close() } catch (_: Exception) {} }.start()
-                } finally { ex.shutdownNow() }
-            }
-            wake()
-        }
-
-        private fun wake() = synchronized(lock) { kick = true; lock.notifyAll() }
-
-        private fun session(idle: Boolean) = Session.getInstance(Properties().apply {
-            put("mail.imaps.connectiontimeout", "20000")
-            if (!idle) put("mail.imaps.timeout", "30000") // IDLE needs an unbounded read; renew() guards it instead
-            put("mail.imaps.ssl.checkserveridentity", "true")
-        })
-
-        private fun <T> withInbox(block: (IMAPFolder) -> T): T {
-            val s = session(idle = false).getStore("imaps")
-            s.connect(HOST, 993, Secrets.get("mailAddress"), Secrets.get("mailPassword"))
-            try {
-                val f = s.getFolder("INBOX") as IMAPFolder
-                f.open(Folder.READ_ONLY) // EXAMINE: nothing is ever marked read, moved or deleted
-                try { return block(f) } finally { f.close(false) }
-            } finally { s.close() }
-        }
-
-        /** Body parts, attachments (name, size) and reply headers of one message. Own short connection. */
-        fun fetchBody(uid: Long): MailBody = withInbox { f ->
-            val m = f.getMessageByUID(uid) ?: return@withInbox MailBody(null, null, emptyList(), null, null, null)
-            val (plain, html) = textParts(m)
-            val from = (m.from?.firstOrNull() as? InternetAddress)?.address
-            val replyTo = (m.replyTo?.firstOrNull() as? InternetAddress)?.address?.takeIf { !it.equals(from, ignoreCase = true) }
-            MailBody(html, plain, attachments(m).map { (name, p) -> name to p.size.toLong() },
-                m.getHeader("Message-ID")?.firstOrNull(), m.getHeader("References")?.firstOrNull(), replyTo)
-        }
-
-        fun saveAttachment(uid: Long, name: String, dest: File) = withInbox { f ->
-            val p = f.getMessageByUID(uid)?.let { attachments(it).firstOrNull { (n, _) -> n == name }?.second }
-                ?: error("attachment not found")
-            dest.parentFile?.mkdirs()
-            p.inputStream.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
-        }
-
-        private fun textParts(p: Part): Pair<String?, String?> {
-            if (Part.ATTACHMENT.equals(p.disposition, true)) return null to null
-            return when {
-                p.isMimeType("text/plain") -> (p.content as? String) to null
-                p.isMimeType("text/html") -> null to (p.content as? String)
-                p.isMimeType("multipart/*") -> {
-                    val mp = p.content as javax.mail.Multipart
-                    var plain: String? = null; var html: String? = null
-                    for (i in 0 until mp.count) {
-                        val (a, b) = textParts(mp.getBodyPart(i))
-                        plain = plain ?: a; html = html ?: b
-                    }
-                    plain to html
-                }
-                else -> null to null
-            }
-        }
-
-        private fun attachments(p: Part): List<Pair<String, Part>> = when {
-            p.isMimeType("multipart/*") -> (p.content as javax.mail.Multipart).let { mp -> (0 until mp.count).flatMap { attachments(mp.getBodyPart(it)) } }
-            Part.ATTACHMENT.equals(p.disposition, true) && p.fileName != null -> listOf(MimeUtility.decodeText(p.fileName) to p)
-            else -> emptyList()
-        }
-
-        private fun toItem(f: IMAPFolder, m: Message): MailItem {
-            val from = m.from?.firstOrNull() as? InternetAddress
-            val addr = from?.address ?: ""
-            val (plain, html) = try { textParts(m) } catch (e: Exception) { null to null }
-            return MailItem(
-                uid = f.getUID(m), fromName = MailLogic.sender(from?.personal, addr), fromAddr = addr,
-                subject = m.subject?.takeIf { it.isNotBlank() } ?: "(no subject)",
-                date = (m.receivedDate ?: m.sentDate)?.time ?: System.currentTimeMillis(),
-                snippet = MailLogic.snippet(plain, html),
-            )
-        }
-
-        private fun fetch(f: IMAPFolder, msgs: Array<Message>): List<MailItem> {
-            f.fetch(msgs, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE); add(UIDFolder.FetchProfileItem.UID) })
-            return msgs.map { toItem(f, it) }
+    /** Blocking; one short connection. New mail goes to the list and notifies. Wrong password stops polling until fixed. */
+    @Synchronized fun poll(ctx: Context) {
+        if (!configured() || Store.mail.value.authRejected) return
+        try {
+            withInbox { sync(ctx, it) }
+            if (!Store.mail.value.live) Store.updateMail { it.copy(live = true) }
+        } catch (e: AuthenticationFailedException) {
+            Store.updateMail { it.copy(live = false, authRejected = true) }
+            Notify.problem(ctx, Notify.PROBLEM_MAIL, "Gmail rejected the app password. Update it in Settings.")
         }
     }
 
-    private val netCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = wake()
-    }
-
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val n = Notify.runningNotification(this)
-        if (Build.VERSION.SDK_INT >= 34) startForeground(Notify.RUNNING, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(Notify.RUNNING, n)
-        if (current?.isAlive != true) {
-            getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(netCallback)
-            current = Thread(::loop, "framy-imap").also { it.start() }
-        }
-        return START_STICKY
-    }
-
-    override fun onDestroy() {
-        current = null
-        try { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(netCallback) } catch (_: Exception) {}
-        Thread { try { imap?.close() } catch (_: Exception) {} }.start()
-        wake()
-        Store.updateMail { it.copy(live = false) }
-        super.onDestroy()
-    }
-
-    private fun alive() = current === Thread.currentThread()
-
-    private fun loop() {
-        while (alive()) {
-            try {
-                val s = session(idle = true).getStore("imaps")
-                imap = s
-                s.connect(HOST, 993, Secrets.get("mailAddress"), Secrets.get("mailPassword"))
-                val f = s.getFolder("INBOX") as IMAPFolder
-                f.open(Folder.READ_ONLY)
-                folder = f
-                Store.updateMail { it.copy(live = true, authRejected = false) }
-                while (alive()) {
-                    sync(f)
-                    f.idle(true) // returns on new mail / any server event, or when renew() sends a command
-                }
-            } catch (e: AuthenticationFailedException) {
-                Store.updateMail { it.copy(live = false, authRejected = true) }
-                Notify.problem(this, Notify.PROBLEM_MAIL, "Gmail rejected the app password. Update it in Settings.")
-                if (alive()) current = null
-                stopSelf()
-                return
-            } catch (e: Exception) {
-                Log.w("Framy", "imap: ${e.javaClass.simpleName}: ${e.message}")
-            } finally {
-                folder = null
-                try { imap?.close() } catch (_: Exception) {}
-                if (Store.mail.value.live) Store.updateMail { it.copy(live = false) }
-            }
-            // Offline or dropped: wait for the next tick or the network to come back. No retry spin.
-            synchronized(lock) { while (alive() && !kick) lock.wait(); kick = false }
-        }
-    }
-
-    private fun sync(f: IMAPFolder) {
+    private fun sync(ctx: Context, f: IMAPFolder) {
         val count = f.messageCount
         val maxUid = if (count > 0) f.getUID(f.getMessage(count)) else 0L
         val st = Store.mail.value
@@ -259,9 +96,108 @@ class MailService : Service() {
         }
         step.fetchFromUid?.let { from ->
             val fresh = fetch(f, f.getMessagesByUID(from, UIDFolder.LASTUID)).filter { it.uid >= from }
-            if (fresh.isEmpty()) return
-            Store.updateMail { s -> s.copy(lastUid = maxOf(s.lastUid, fresh.maxOf { it.uid }), items = fresh + s.items.filter { o -> fresh.none { it.uid == o.uid } }) }
-            Notify.mail(this, MailLogic.visible(fresh, Store.mail.value.hidden))
+            if (fresh.isNotEmpty()) {
+                Store.updateMail { s -> s.copy(lastUid = maxOf(s.lastUid, fresh.maxOf { it.uid }), items = fresh + s.items.filter { o -> fresh.none { it.uid == o.uid } }) }
+                Notify.mail(ctx, MailLogic.visible(fresh, Store.mail.value.hidden))
+            }
         }
+        val keep = Store.mail.value.items.take(CACHED_BODIES).map { "${it.uid}.json" }.toSet()
+        bodies.listFiles()?.forEach { if (it.name !in keep) it.delete() }
+    }
+
+    private fun session() = Session.getInstance(Properties().apply {
+        put("mail.imaps.connectiontimeout", "20000")
+        put("mail.imaps.timeout", "30000")
+        put("mail.imaps.ssl.checkserveridentity", "true")
+    })
+
+    private fun <T> withInbox(block: (IMAPFolder) -> T): T {
+        val s = session().getStore("imaps")
+        s.connect(HOST, 993, Secrets.get("mailAddress"), Secrets.get("mailPassword"))
+        try {
+            val f = s.getFolder("INBOX") as IMAPFolder
+            f.open(Folder.READ_ONLY) // EXAMINE: nothing is ever marked read, moved or deleted
+            try { return block(f) } finally { f.close(false) }
+        } finally { s.close() }
+    }
+
+    /** Body parts, attachments (name, size) and reply headers of one message. From the cache when saved, else one short connection. */
+    fun fetchBody(uid: Long): MailBody = cached(uid) ?: withInbox { f ->
+        val m = f.getMessageByUID(uid) ?: return@withInbox MailBody(null, null, emptyList(), null, null, null)
+        bodyOf(m).also { save(uid, it) }
+    }
+
+    private fun bodyOf(m: Message): MailBody {
+        val (plain, html) = textParts(m)
+        val from = (m.from?.firstOrNull() as? InternetAddress)?.address
+        val replyTo = (m.replyTo?.firstOrNull() as? InternetAddress)?.address?.takeIf { !it.equals(from, ignoreCase = true) }
+        return MailBody(html, plain, attachments(m).map { (name, p) -> name to p.size.toLong() },
+            (m as MimeMessage).messageID, m.getHeader("References")?.firstOrNull(), replyTo)
+    }
+
+    private fun save(uid: Long, b: MailBody) = try {
+        val o = JSONObject().put("html", b.html).put("plain", b.plain).put("messageId", b.messageId).put("references", b.references).put("replyTo", b.replyTo)
+            .put("attachments", JSONArray(b.attachments.map { JSONObject().put("name", it.first).put("size", it.second) }))
+        bodies.mkdirs()
+        val tmp = File(bodies, "$uid.tmp"); tmp.writeText(o.toString()); tmp.renameTo(File(bodies, "$uid.json"))
+    } catch (e: Exception) { false } // a cache miss only costs a download
+
+    private fun cached(uid: Long): MailBody? = try {
+        File(bodies, "$uid.json").takeIf { it.exists() }?.readText()?.let { JSONObject(it) }?.let { o ->
+            fun str(k: String) = if (o.isNull(k)) null else o.getString(k)
+            val a = o.getJSONArray("attachments")
+            MailBody(str("html"), str("plain"), (0 until a.length()).map { a.getJSONObject(it).let { x -> x.getString("name") to x.getLong("size") } },
+                str("messageId"), str("references"), str("replyTo"))
+        }
+    } catch (e: Exception) { null }
+
+    fun saveAttachment(uid: Long, name: String, dest: File) = withInbox { f ->
+        val p = f.getMessageByUID(uid)?.let { attachments(it).firstOrNull { (n, _) -> n == name }?.second }
+            ?: error("attachment not found")
+        dest.parentFile?.mkdirs()
+        p.inputStream.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
+    }
+
+    private fun textParts(p: Part): Pair<String?, String?> {
+        if (Part.ATTACHMENT.equals(p.disposition, true)) return null to null
+        return when {
+            p.isMimeType("text/plain") -> (p.content as? String) to null
+            p.isMimeType("text/html") -> null to (p.content as? String)
+            p.isMimeType("multipart/*") -> {
+                val mp = p.content as javax.mail.Multipart
+                var plain: String? = null; var html: String? = null
+                for (i in 0 until mp.count) {
+                    val (a, b) = textParts(mp.getBodyPart(i))
+                    plain = plain ?: a; html = html ?: b
+                }
+                plain to html
+            }
+            else -> null to null
+        }
+    }
+
+    private fun attachments(p: Part): List<Pair<String, Part>> = when {
+        p.isMimeType("multipart/*") -> (p.content as javax.mail.Multipart).let { mp -> (0 until mp.count).flatMap { attachments(mp.getBodyPart(it)) } }
+        Part.ATTACHMENT.equals(p.disposition, true) && p.fileName != null -> listOf(MimeUtility.decodeText(p.fileName) to p)
+        else -> emptyList()
+    }
+
+    private fun toItem(f: IMAPFolder, m: Message): MailItem {
+        val from = m.from?.firstOrNull() as? InternetAddress
+        val addr = from?.address ?: ""
+        val uid = f.getUID(m)
+        // the body is downloaded here anyway (for the snippet): keep it so opening the email is instant
+        val body = try { bodyOf(m).also { save(uid, it) } } catch (e: Exception) { null }
+        return MailItem(
+            uid = uid, fromName = MailLogic.sender(from?.personal, addr), fromAddr = addr,
+            subject = m.subject?.takeIf { it.isNotBlank() } ?: "(no subject)",
+            date = (m.receivedDate ?: m.sentDate)?.time ?: System.currentTimeMillis(),
+            snippet = MailLogic.snippet(body?.plain, body?.html),
+        )
+    }
+
+    private fun fetch(f: IMAPFolder, msgs: Array<Message>): List<MailItem> {
+        f.fetch(msgs, FetchProfile().apply { add(FetchProfile.Item.ENVELOPE); add(UIDFolder.FetchProfileItem.UID); add("References") })
+        return msgs.map { toItem(f, it) }
     }
 }

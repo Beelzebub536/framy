@@ -16,20 +16,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.framy.mail.HtmlClean
 
-/** An HTML email as the sender designed it: no scripts, no file access, links open outside Framy. */
-@SuppressLint("SetJavaScriptEnabled") // explicitly set to false below
+/** An HTML email as the sender designed it, phone-sized. Only Framy's own fit script runs (CSP nonce); no file access. */
+@SuppressLint("SetJavaScriptEnabled") // only the nonce script can run, see HtmlClean.fit
 @Composable
 fun EmailView(html: String, loadImages: Boolean) {
-    val clean = remember(html) { HtmlClean.clean(html) }
+    val clean = remember(html) { HtmlClean.fit(HtmlClean.clean(html), java.util.UUID.randomUUID().toString().replace("-", "")) }
     AndroidView(
         factory = { ctx ->
             WebView(ctx).apply {
                 setBackgroundColor(Color.WHITE)
-                settings.javaScriptEnabled = false
+                settings.javaScriptEnabled = true
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
-                settings.useWideViewPort = true // fit wide newsletters to the screen, like Gmail
-                settings.loadWithOverviewMode = true
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                         val url = request.url

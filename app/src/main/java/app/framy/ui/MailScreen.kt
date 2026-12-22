@@ -66,17 +66,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-@Composable
-private fun LivePill() {
-    Row(
-        Modifier.padding(end = 4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFF1DB954)))
-        Text("Live", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MailScreen(state: MailState, canvasUnread: Int, onOpen: (MailItem) -> Unit, onTab: (String) -> Unit, onChat: () -> Unit, onSettings: () -> Unit) {
@@ -88,20 +77,19 @@ fun MailScreen(state: MailState, canvasUnread: Int, onOpen: (MailItem) -> Unit, 
     var refreshing by remember { mutableStateOf(false) }
 
     Scaffold(
-        topBar = { TabTopBar("Mail", onChat, onSettings, extra = { if (state.live) LivePill() }) },
+        topBar = { TabTopBar("Mail", onChat, onSettings) },
         bottomBar = { BottomTabs("tab:mail", canvasUnread, onTab) },
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
-        // a pull re-proves the Gmail connection (reconnects if it dropped); new mail then arrives through it
         PullToRefreshBox(refreshing, onRefresh = {
-            if (!refreshing) scope.launch { refreshing = true; withContext(Dispatchers.IO) { MailService.renew(ctx.applicationContext) }; refreshing = false }
+            if (!refreshing) scope.launch { refreshing = true; withContext(Dispatchers.IO) { runCatching { MailService.poll(ctx.applicationContext) } }; refreshing = false }
         }, Modifier.padding(pad).fillMaxSize()) {
             when {
                 !configured -> EmptyState("Add your Gmail address and app password to get email instantly.", "Open Settings", onSettings)
                 state.authRejected -> EmptyState("Gmail rejected your app password. Create a new one.", "Open Settings", onSettings)
                 else -> LazyColumn(Modifier.fillMaxSize()) {
                     val visible = MailLogic.visible(state.items, state.hidden)
-                    if (visible.isEmpty()) item { EmptyState(if (state.live) "No email yet. New mail shows up here within seconds." else "Connecting to Gmail…") }
+                    if (visible.isEmpty()) item { EmptyState(if (state.live) "No email yet. Framy checks every few minutes." else "Checking Gmail…") }
                     dayGroups(visible, { it.date }, { it.uid }) { m ->
                         val avatar = @Composable { Avatar(m.fromName.take(1).uppercase(), m.fromAddr.hashCode().toLong(), Logos.domainFor(m.fromAddr)) }
                         if (Prefs.mailLayout == "subject") SubjectRow(avatar, m, { onOpen(m) }, { sheetFor = m })

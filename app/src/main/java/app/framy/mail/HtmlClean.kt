@@ -27,6 +27,21 @@ object HtmlClean {
             .replace(IMG) { if (isPixel(it.value)) "" else it.value }
     }
 
+    private val VIEWPORT = Regex("(?is)<meta\\b[^>]*name\\s*=\\s*[\"']?viewport[^>]*>")
+
+    /**
+     * Lays the email out at phone width, so mobile-ready emails use their phone layout, then shrinks
+     * only what is still too wide (fixed 600px newsletters), like Gmail. The CSP lets only our own
+     * script (this nonce) run: anything a sender slipped past [clean] stays blocked.
+     */
+    fun fit(cleaned: String, nonce: String): String =
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'nonce-$nonce'\">" +
+            cleaned.replace(VIEWPORT, "") +
+            "<script nonce=\"$nonce\">(function(){function f(){var b=document.body;if(!b)return;b.style.zoom=1;" +
+            "var w=document.documentElement.scrollWidth,v=window.innerWidth;if(w>v+1)b.style.zoom=v/w}" +
+            "f();addEventListener('load',f)})()</script>"
+
     private val ATTRS = listOf("width", "height", "style", "src").associateWith { Regex("(?is)\\s$it\\s*=\\s*(\"([^\"]*)\"|'([^']*)'|([^\\s>]+))") }
 
     private fun attr(tag: String, name: String): String? = ATTRS.getValue(name).find(tag)?.groupValues?.drop(2)?.firstOrNull { it.isNotEmpty() }

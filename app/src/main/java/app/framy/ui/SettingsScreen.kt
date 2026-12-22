@@ -138,13 +138,13 @@ fun SettingsScreen(onBack: () -> Unit) {
                     mailBusy = true
                     val ok = withContext(Dispatchers.IO) { MailService.testLogin(address, password) }
                     if (ok) {
-                        MailService.stop(ctx)
                         Secrets.put("mailAddress", address); Secrets.put("mailPassword", password); password = ""
                         Store.updateMail { it.copy(authRejected = false) }
-                        MailService.start(ctx); hasMail = true
+                        hasMail = true
+                        withContext(Dispatchers.IO) { runCatching { MailService.poll(ctx) } }
                         val canSend = withContext(Dispatchers.IO) { MailService.testSend(address, Secrets.get("mailPassword") ?: "") }
-                        mailMsg = if (canSend) "Connected. New mail will arrive instantly."
-                        else "Connected. Mail will arrive instantly, but Gmail won't let Framy send replies."
+                        mailMsg = if (canSend) "Connected. Framy checks for new mail every few minutes."
+                        else "Connected, but Gmail won't let Framy send replies."
                     } else mailMsg = "Gmail didn't accept that address or app password."
                     mailBusy = false
                 }
@@ -152,7 +152,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             OutlinedButton(onClick = { openExternally(ctx, "https://myaccount.google.com/apppasswords") }) { Text("Get app password") }
         }
         if (hasMail) TextButton(onClick = {
-            MailService.stop(ctx); Secrets.put("mailAddress", null); Secrets.put("mailPassword", null)
+            Secrets.put("mailAddress", null); Secrets.put("mailPassword", null)
             Store.updateMail { app.framy.MailState() }; address = ""; hasMail = false; mailMsg = null
         }) { Text("Remove Gmail") }
 
@@ -208,8 +208,8 @@ fun SettingsScreen(onBack: () -> Unit) {
             fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton(onClick = { openAutoStart(ctx) }) { Text("Open auto-start") }
 
-        val ignoring = remember(mail.live) { ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName) }
-        Text(if (ignoring) "Done. Android won't pause Framy's mail connection." else "Android may pause the mail connection while your phone sleeps. Allow Framy to run in the background so mail stays instant.",
+        val ignoring = remember { ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName) }
+        Text(if (ignoring) "Done. Android won't delay Framy's checks." else "Android may delay Framy's checks while your phone sleeps. Allow Framy to run in the background.",
             fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!ignoring) OutlinedButton(onClick = {
             try {
@@ -217,8 +217,14 @@ fun SettingsScreen(onBack: () -> Unit) {
             } catch (e: Exception) { ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }) { Text("Allow background") }
 
-        Text("The \"Mail is live\" notification is how Android lets Framy keep that connection. You can hide it from the notification itself; mail keeps arriving.",
-            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        Section("What happened")
+        Text("When Framy checked, and why Android stopped it. Stays on this phone.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val trail = remember { app.framy.Trail.read() }
+        Text(trail.take(40).joinToString("\n").ifEmpty { "Nothing yet." }, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, lineHeight = 16.sp)
+        if (trail.isNotEmpty()) OutlinedButton(onClick = {
+            ctx.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Framy log", trail.joinToString("\n")))
+        }) { Text("Copy log") }
 
         Section("Notification sounds")
         Text("Pick a sound, vibration, or turn it off.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
