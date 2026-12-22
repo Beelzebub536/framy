@@ -109,7 +109,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
         OutlinedTextField(token, { token = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(),
             label = { Text(if (hasToken) "Access token (saved, paste to replace)" else "Access token") },
-            supportingText = { Text(canvasMsg ?: "Canvas → Account → Settings → New access token", color = if (canvasMsg?.startsWith("Saved") == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) })
+            supportingText = { Text(canvasMsg ?: "Tap Get a token, sign in, then New access token. Copy it here.", color = if (canvasMsg?.startsWith("Saved") == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) })
         Button(enabled = !canvasBusy && token.isNotBlank(), onClick = {
             scope.launch {
                 canvasBusy = true
@@ -125,6 +125,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 canvasBusy = false
             }
         }) { Text(if (canvasBusy) "Checking…" else "Save token") }
+        OutlinedButton(enabled = baseUrl.startsWith("https://"), onClick = { openLink(ctx, baseUrl.trim().trimEnd('/') + "/profile/settings") }) { Text("Get a token") }
         if (hasToken) TokenExpiryRow(canvas)
 
         Section("Gmail")
@@ -150,7 +151,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     mailBusy = false
                 }
             }) { Text(if (mailBusy) "Checking…" else "Save") }
-            OutlinedButton(onClick = { openExternally(ctx, "https://myaccount.google.com/apppasswords") }) { Text("Get app password") }
+            OutlinedButton(onClick = { openLink(ctx, "https://myaccount.google.com/apppasswords") }) { Text("Get app password") }
         }
         if (hasMail) TextButton(onClick = {
             Secrets.put("mailAddress", null); Secrets.put("mailPassword", null)

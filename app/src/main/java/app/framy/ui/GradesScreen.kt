@@ -90,7 +90,7 @@ fun AssignmentDetail(courseId: Long, aid: Long) {
                     Text(c.optString("comment"), fontSize = 16.sp)
                 }
             }
-            if (parsed.htmlUrl.isNotBlank()) item { OutlinedButton(onClick = { openExternally(ctx, parsed.htmlUrl) }) { Text("Open in Canvas") } }
+            if (parsed.htmlUrl.isNotBlank()) item { OutlinedButton(onClick = { openLink(ctx, parsed.htmlUrl) }) { Text("Open in Canvas") } }
         }
     }
 }

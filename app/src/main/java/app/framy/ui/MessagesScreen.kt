@@ -81,7 +81,7 @@ private fun Inbox(open: Long?, scroll: androidx.compose.foundation.lazy.LazyList
                     }
                     item {
                         Text("Reply in the Canvas app or website", color = sub, fontSize = 14.sp)
-                        OutlinedButton(onClick = { openExternally(ctx, Prefs.canvasBaseUrl + "/conversations") }) { Text("Open in Canvas") }
+                        OutlinedButton(onClick = { openLink(ctx, Prefs.canvasBaseUrl + "/conversations") }) { Text("Open in Canvas") }
                     }
                 }
             } else LazyColumn(Modifier.fillMaxSize(), state = scroll) {

@@ -32,7 +32,7 @@ fun EmailView(html: String, loadImages: Boolean) {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                         val url = request.url
                         // only a real tap may leave the app; a page that redirects itself goes nowhere
-                        if (request.hasGesture() && url.scheme?.lowercase() in setOf("http", "https", "mailto")) openExternally(view.context, url.toString())
+                        if (request.hasGesture() && url.scheme?.lowercase() in setOf("http", "https", "mailto")) openLink(view.context, url.toString())
                         return true // the WebView itself never navigates
                     }
                 }

@@ -136,6 +136,12 @@ object CanvasApi {
         }
     } catch (e: Exception) { TokenExpiry.Unknown }
 
+    /** A one-time link that signs the in-app browser in to Canvas and lands on [url]. Null if Canvas won't give one. */
+    fun signInLink(url: String): String? {
+        val r = JSONObject(get("${base()}/login/session_token?return_to=${java.net.URLEncoder.encode(url, "UTF-8")}").body).optString("session_url")
+        return r.takeIf { sameHost(it, base()) }
+    }
+
     /** True if this base URL + token can read /users/self. */
     fun validate(baseUrl: String, token: String): Boolean = try {
         val b = baseUrl.trim().trimEnd('/')

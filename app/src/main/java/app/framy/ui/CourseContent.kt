@@ -90,7 +90,7 @@ private fun TopicDetail(course: Course, t: Topic, replies: Boolean) {
         body {
             if (locked) item {
                 Text("Replies show in Canvas after you post", color = sub, fontSize = 14.sp)
-                if (t.htmlUrl.isNotBlank()) OutlinedButton(onClick = { openExternally(ctx, t.htmlUrl) }) { Text("Open in Canvas") }
+                if (t.htmlUrl.isNotBlank()) OutlinedButton(onClick = { openLink(ctx, t.htmlUrl) }) { Text("Open in Canvas") }
             } else if (list.isNotEmpty()) item { SectionHeader("${list.size} ${if (list.size == 1) "reply" else "replies"}") }
             items(list) { r ->
                 Column(Modifier.padding(start = if (r.nested) 24.dp else 0.dp)) {

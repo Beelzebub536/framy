@@ -89,7 +89,7 @@ fun CourseScreen(course: Course, onBack: () -> Unit, onOpen: (String) -> Unit) {
                     items(tabs, key = { it.id }) { t ->
                         val known = t.id in KNOWN
                         Row(
-                            Modifier.fillMaxWidth().height(56.dp).clickable { if (known) onOpen("course:${course.id}/${t.id}") else openExternally(ctx, t.htmlUrl) }
+                            Modifier.fillMaxWidth().height(56.dp).clickable { if (known) onOpen("course:${course.id}/${t.id}") else openLink(ctx, t.htmlUrl) }
                                 .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -192,7 +192,7 @@ private fun ModuleItem(courseId: Long, it: JSONObject) {
         }) {
             Icon(painterResource(if (done) R.drawable.ic_check else R.drawable.ic_download), contentDescription = if (done) "Downloaded" else "Download",
                 tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-        } else IconButton(onClick = { openExternally(ctx, it.optString("external_url").ifEmpty { it.optString("html_url") }) }) {
+        } else IconButton(onClick = { openLink(ctx, it.optString("external_url").ifEmpty { it.optString("html_url") }) }) {
             Icon(painterResource(R.drawable.ic_open_external), contentDescription = "Open in browser")
         }
     }

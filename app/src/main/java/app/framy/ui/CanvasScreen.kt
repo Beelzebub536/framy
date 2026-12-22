@@ -207,7 +207,12 @@ fun CanvasScreen(
 
     Scaffold(
         topBar = {
-            TabTopBar("Canvas", onChat, onSettings)
+            TabTopBar("Canvas", onChat, onSettings, extra = {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                if (app.framy.Prefs.canvasBaseUrl.isNotBlank()) IconButton(onClick = { openLink(ctx, app.framy.Prefs.canvasBaseUrl + "/") }) {
+                    Icon(painterResource(R.drawable.ic_open_external), contentDescription = "Open Canvas website")
+                }
+            })
         },
         bottomBar = { BottomTabs("tab:canvas", state.items.count { !it.read }, onTab) },
     ) { pad ->

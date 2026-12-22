@@ -1,7 +1,5 @@
 package app.framy.ui
 
-import android.content.Intent
-import android.net.Uri
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.method.LinkMovementMethod
@@ -78,6 +76,9 @@ fun RichText(body: String, html: Boolean = TAG.containsMatchIn(body)) {
     )
 }
 
+/** Link taps open in Framy's browser, not Chrome. */
+private class InAppSpan(url: String) : URLSpan(url) { override fun onClick(v: android.view.View) = openLink(v.context, url) }
+
 /** Plain text: every URL becomes a short tappable label. */
 private fun linkify(text: String): CharSequence {
     val out = SpannableStringBuilder(text)
@@ -85,28 +86,24 @@ private fun linkify(text: String): CharSequence {
         val label = Links.short(m.value)
         out.replace(m.range.first, m.range.last + 1, label)
         val url = if (m.value.startsWith("www.", ignoreCase = true)) "https://${m.value}" else m.value
-        out.setSpan(URLSpan(url), m.range.first, m.range.first + label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        out.setSpan(InAppSpan(url), m.range.first, m.range.first + label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
     return out
 }
 
-/** HTML: links whose visible text is the raw URL get the short label instead. */
+/** HTML: every link opens in-app; links whose visible text is the raw URL get the short label instead. */
 private fun shortLinks(out: SpannableStringBuilder): CharSequence {
     for (span in out.getSpans(0, out.length, URLSpan::class.java).sortedByDescending { out.getSpanStart(it) }) {
-        val start = out.getSpanStart(span); val end = out.getSpanEnd(span)
+        val start = out.getSpanStart(span); var end = out.getSpanEnd(span)
         val shown = out.subSequence(start, end).toString()
+        out.removeSpan(span)
         if (shown.startsWith("http", ignoreCase = true) || shown.startsWith("www.", ignoreCase = true)) {
-            out.removeSpan(span)
             val label = Links.short(span.url)
-            out.replace(start, end, label)
-            out.setSpan(URLSpan(span.url), start, start + label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            out.replace(start, end, label); end = start + label.length
         }
+        out.setSpan(InAppSpan(span.url), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
     return out
-}
-
-fun openExternally(ctx: android.content.Context, url: String) {
-    if (url.isNotBlank()) ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 private val TOPIC = Regex("/courses/(\\d+)/(?:discussion_topics|announcements)/(\\d+)")
@@ -153,7 +150,7 @@ fun CanvasDetail(item: CanvasItem, onBack: () -> Unit) {
         Text(listOfNotNull(sender, CanvasLogic.formatDue(item.createdAt)).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         RichText(body)
         files.forEach { f -> FilledTonalButton(onClick = { app.framy.Downloads.enqueue(ctx, f.id, f.url, f.name) }) { Text("Download ${f.name}") } }
-        if (item.htmlUrl.isNotBlank()) OutlinedButton(onClick = { openExternally(ctx, item.htmlUrl) }) { Text("Open in Canvas") }
+        if (item.htmlUrl.isNotBlank()) OutlinedButton(onClick = { openLink(ctx, item.htmlUrl) }) { Text("Open in Canvas") }
     }
 }
 
@@ -174,7 +171,7 @@ fun PlannerDetail(item: PlannerItem, done: Boolean, onBack: () -> Unit, onOpen: 
             }) { Text(if (done) "Undo done" else "Mark done") }
             if (item.key.startsWith("assignment:") && item.courseId != null)
                 OutlinedButton(onClick = { onOpen("course:${item.courseId}/a/${item.key.substringAfter(':')}") }) { Text("Details") }
-            if (item.htmlUrl.isNotBlank()) OutlinedButton(onClick = { openExternally(ctx, item.htmlUrl) }) { Text("Open in Canvas") }
+            if (item.htmlUrl.isNotBlank()) OutlinedButton(onClick = { openLink(ctx, item.htmlUrl) }) { Text("Open in Canvas") }
         }
     }
 }

@@ -101,7 +101,7 @@ object Notify {
 
     /** Opens the Canvas page where a new token is made. */
     private fun newTokenAction(ctx: Context): Notification.Action {
-        val page = Intent(Intent.ACTION_VIEW, Uri.parse(Prefs.canvasBaseUrl + "/profile/settings")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val page = Intent(ctx, app.framy.ui.BrowserActivity::class.java).setData(Uri.parse(Prefs.canvasBaseUrl + "/profile/settings")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pi = PendingIntent.getActivity(ctx, 8, page, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Action.Builder(null, "Get a new token", pi).build()
     }
